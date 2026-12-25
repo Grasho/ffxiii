@@ -1,0 +1,41 @@
+From 1fa7274562d533dbcd775747e1d952cfe5494554 Mon Sep 17 00:00:00 2001
+From: xiii-droid <xiii-droid@localhost>
+Date: Fri, 25 Dec 2026 18:31:42 -0500
+Subject: [PATCH] system: do not hold the global lock while running guest
+ interrupt handlers
+
+FFXIII froze at start-up: the graphics interrupt handler spun on a guest spin
+lock while its owner waited for the global lock the dispatcher was holding.
+---
+ src/system/function_dispatcher.cpp | 8 ++++++--
+ 1 file changed, 6 insertions(+), 2 deletions(-)
+
+diff --git a/src/system/function_dispatcher.cpp b/src/system/function_dispatcher.cpp
+index bd431095..f117fce9 100644
+--- a/src/system/function_dispatcher.cpp
++++ b/src/system/function_dispatcher.cpp
+@@ -13,6 +13,8 @@
+  *              role as a function dispatch table rather than a CPU emulator.
+  */
+ 
++#include <mutex>
++
+ #include <rex/assert.h>
+ #include <rex/dbg.h>
+ #include <rex/logging.h>
+@@ -144,8 +146,10 @@ uint64_t FunctionDispatcher::ExecuteInterrupt(ThreadState* thread_state, uint32_
+   SCOPE_profile_cpu_f("cpu");
+   PROFILE_INTERRUPT_DISPATCHED();
+ 
+-  // Hold the global lock during interrupt dispatch.
+-  auto global_lock = global_critical_region_.Acquire();
++  // Interrupts are serialised against each other only. Holding the global lock here deadlocks a
++  // handler that takes a guest spin lock whose owner needs the global lock to finish.
++  static std::recursive_mutex interrupt_mutex;
++  std::lock_guard<std::recursive_mutex> interrupt_lock(interrupt_mutex);
+ 
+   auto* ctx = thread_state->context();
+   assert_true(arg_count <= 5);
+-- 
+2.56.1.windows.2
+
