@@ -1,0 +1,83 @@
+// Adapted from ff13-lr-recomp's android/app/build.gradle and sdl-java.gradle (GPL-3.0).
+import java.security.MessageDigest
+
+plugins {
+    id 'com.android.application'
+}
+
+// SDL3's Java side is taken from the ReXGlue SDK source, so it always matches the libSDL3.so
+// built from the same tree.
+def sdkSource = project.findProperty('xiiiSdkSource') ?: System.getenv('REXGLUE_SDK_SOURCE') ?: 'C:/dev/rexglue-sdk'
+def sdlJava = file("${sdkSource}/thirdparty/sdl3/android-project/app/src/main/java")
+
+// Native libraries are built by tools/build_android.py and staged here.
+def jniLibsDir = file('src/main/jniLibs/arm64-v8a')
+def requiredLibraries = ['libmain.so', 'libSDL3.so', 'libc++_shared.so', 'librexruntime.so', 'librexgpu-xenos.so']
+
+// Bundled GPU driver: whitebelyash's Stable Turnip v2 (Mesa, MIT), pinned by release and SHA-256.
+// Downloaded into the build directory, never committed.
+def turnipUrl = 'https://github.com/whitebelyash/AdrenoToolsDrivers/releases/download/stu_v2/stable-turnip-V2.zip'
+def turnipSha256 = '426846964f9b9c3f182b9298a805e85c1f062a590f622cf4ddc9b0b5934a581e'
+def turnipAssets = layout.buildDirectory.dir('generated/turnip-assets')
+
+def fetchTurnip = tasks.register('fetchTurnip') {
+    inputs.property('sha256', turnipSha256)
+    outputs.dir(turnipAssets)
+    doLast {
+        def sha256 = { File f -> MessageDigest.getInstance('SHA-256').digest(f.bytes).encodeHex().toString() }
+        def zip = new File(turnipAssets.get().asFile, 'gpu_driver/turnip.zip')
+        if (zip.isFile() && sha256(zip) == turnipSha256) return
+        zip.parentFile.mkdirs()
+        def part = new File(temporaryDir, 'turnip.zip.part')
+        new URL(turnipUrl).withInputStream { input -> part.withOutputStream { it << input } }
+        def actual = sha256(part)
+        if (actual != turnipSha256) {
+            part.delete()
+            throw new GradleException("Turnip download has SHA-256 ${actual}, expected ${turnipSha256}")
+        }
+        zip.bytes = part.bytes
+        part.delete()
+    }
+}
+
+def checkBuildInputs = tasks.register('checkBuildInputs') {
+    doLast {
+        if (!new File(sdlJava, 'org/libsdl/app/SDLActivity.java').isFile()) {
+            throw new GradleException("SDL Java sources not found under ${sdlJava}. " +
+                "Set REXGLUE_SDK_SOURCE to the ReXGlue SDK source folder.")
+        }
+        def missing = requiredLibraries.findAll { !new File(jniLibsDir, it).isFile() }
+        if (!missing.isEmpty()) {
+            throw new GradleException("Missing native libraries in ${jniLibsDir}: ${missing.join(', ')}. " +
+                "Build and stage them with tools/build_android.py.")
+        }
+    }
+}
+
+android {
+    namespace 'io.github.xiiidroid'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    ndkVersion '28.2.13676358'
+    defaultConfig {
+        applicationId 'io.github.xiiidroid'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    sourceSets.main {
+        java.srcDir sdlJava
+        assets.srcDir turnipAssets
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    // libadrenotools opens its hook libraries by path, so the libraries must be extracted.
+    packaging { jniLibs { useLegacyPackaging = true } }
+    lint { checkReleaseBuilds false }
+}
+
+tasks.named('preBuild') { dependsOn checkBuildInputs, fetchTurnip }

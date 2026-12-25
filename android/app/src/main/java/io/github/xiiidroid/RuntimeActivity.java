@@ -1,0 +1,105 @@
+// Adapted from ff13-lr-recomp's RuntimeActivity (GPL-3.0; originally Lost Odyssey Recomp).
+package io.github.xiiidroid;
+
+import android.os.Bundle;
+import android.util.Log;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.view.WindowManager;
+import java.io.File;
+import org.libsdl.app.SDLActivity;
+
+/** The game. SDL delivers the controller; the native contract is in android/README.md. */
+public final class RuntimeActivity extends SDLActivity {
+    /** Points the runtime's Vulkan loader at a driver (android/native/driver_loader.cpp). */
+    private static native boolean nativeLoadDriver(String hookDir, String driverDir, String library);
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        Logs.installCrashHandler(this);
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        hideSystemBars();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void hideSystemBars() {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller == null) return;
+            controller.hide(WindowInsets.Type.systemBars());
+            controller.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        // The native runtime cannot start twice in one process.
+        if (isFinishing()) System.exit(0);
+    }
+
+    @Override
+    protected String[] getLibraries() {
+        return new String[] { "c++_shared", "SDL3", "rexruntime", "rexgpu-xenos", "main" };
+    }
+
+    /** Runs on SDL's thread, after the libraries are loaded and before SDL_main. */
+    @Override
+    protected String[] getArguments() {
+        File root = Logs.root(this);
+        File logs = Logs.directory(this);
+        File user = new File(root, "user");
+        File cache = new File(root, "cache");
+        File metadata = new File(root, "metadata");
+        user.mkdirs();
+        cache.mkdirs();
+        metadata.mkdirs();
+
+        // The runtime writes its config next to "the executable", which is read-only on Android.
+        nativeSetenv("REX_ANDROID_APP_DIR", root.getAbsolutePath() + "/");
+        nativeSetenv("MESA_SHADER_CACHE_DIR", new File(getCacheDir(), "mesa_shader_cache").getAbsolutePath());
+        nativeSetenv("MESA_SHADER_CACHE_MAX_SIZE", "256M");
+        // Mobile Vulkan settings from ff13-lr-recomp. As REX_<CVAR> variables, unknown names are ignored.
+        nativeSetenv("REX_VULKAN_SPARSE_SHARED_MEMORY", "false");
+        nativeSetenv("REX_VULKAN_ALLOW_PRESENT_MODE_MAILBOX", "false");
+        nativeSetenv("REX_VULKAN_ALLOW_PRESENT_MODE_IMMEDIATE", "false");
+        nativeSetenv("REX_VULKAN_ALLOW_PRESENT_MODE_FIFO_RELAXED", "false");
+        nativeSetenv("REX_PRESENT_MAX_HEIGHT", "720");
+
+        GpuDriver driver = GpuDriver.selected(this);
+        String driverName = "system";
+        if (driver != null) {
+            try {
+                if (nativeLoadDriver(getApplicationInfo().nativeLibraryDir + "/",
+                        driver.directory.getAbsolutePath() + "/", driver.library)) {
+                    driverName = driver.library;
+                }
+            } catch (UnsatisfiedLinkError e) {
+                Log.e("xiii", "libmain.so has no driver loader, using the system driver", e);
+            }
+        }
+        Log.i("xiii", Logs.device() + ", GPU driver: " + driverName);
+
+        return new String[] {
+            "--game_data_root=" + LauncherActivity.gameDir(this).getAbsolutePath(),
+            "--user_data_root=" + user.getAbsolutePath(),
+            "--cache_root=" + cache.getAbsolutePath(),
+            "--metadata_root=" + metadata.getAbsolutePath(),
+            "--log_file=" + Logs.nativeLog(this).getAbsolutePath(),
+            "--gpu_plugin=xenos",
+        };
+    }
+}

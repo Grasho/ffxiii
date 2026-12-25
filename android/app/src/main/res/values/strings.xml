@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">XIII Droid</string>
+    <string name="unofficial">Unofficial project, not affiliated with Square Enix or Microsoft. You need your own copy of the game.</string>
+    <string name="game_ok">Game data found.</string>
+    <string name="start">Start game</string>
+    <string name="driver_title">GPU driver</string>
+    <string name="driver_turnip">Bundled Turnip (recommended on Adreno)</string>
+    <string name="driver_system">System driver</string>
+    <string name="folders">Game folder: %1$s\nLogs: %2$s</string>
+</resources>
