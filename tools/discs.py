@@ -191,6 +191,8 @@ def plan_merge(discs):
                 same_content(sources[0], other) for other in sources[1:]):
             differing.append(path)
             plan += [(f"{VARIANT_DIR}/{s[0].number}/{path}", s) for s in sources]
+    # default.xex goes last: a folder that has it is a finished extraction.
+    plan.sort(key=lambda item: item[0].lower() == "default.xex")
     return plan, differing
 
 

@@ -191,6 +191,21 @@ class ExtractTests(Base):
         self.assertEqual(self.extract(isos)[0], 0)
         self.assertEqual(self.tree()["white_data/sys/shared.bin"], b"S" * 5000)
 
+    def test_default_xex_is_written_last(self):
+        # default.xex is what marks a game folder as usable, so a partial
+        # extraction must not have it.
+        isos = self.all_isos()
+        written = []
+        real = discs.write_file
+
+        def record(target, source):
+            written.append(target.name)
+            real(target, source)
+
+        with mock.patch.object(discs, "write_file", record):
+            self.assertEqual(self.extract(isos)[0], 0)
+        self.assertEqual(written[-1], "default.xex")
+
     def assert_refused(self, isos, *texts):
         code, _, err = self.extract(isos)
         self.assertNotEqual(code, 0)
