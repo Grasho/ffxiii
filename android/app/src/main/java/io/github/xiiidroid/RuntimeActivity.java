@@ -78,6 +78,18 @@ public final class RuntimeActivity extends SDLActivity {
         nativeSetenv("REX_VULKAN_ALLOW_PRESENT_MODE_IMMEDIATE", "false");
         nativeSetenv("REX_VULKAN_ALLOW_PRESENT_MODE_FIFO_RELAXED", "false");
         nativeSetenv("REX_PRESENT_MAX_HEIGHT", "720");
+        // Speed settings tested on the Thor by ff13-lr-recomp.
+        nativeSetenv("REX_READBACK_MEMEXPORT", "false");
+        nativeSetenv("REX_CLEAR_MEMORY_PAGE_STATE", "false");
+        nativeSetenv("REX_OCCLUSION_QUERY_ENABLE", "false");
+        // Waiting threads spin this long before sleeping; the game hands jobs between threads all frame.
+        nativeSetenv("REX_WAIT_SPIN_US", "50");
+        // Logging costs time on the render thread: warnings and errors only.
+        nativeSetenv("REX_LOG_LEVEL", "warn");
+        nativeSetenv("REX_VULKAN_SLOW_FRAME_MS", "0");
+        nativeSetenv("REX_GPU_LOG_WAIT_REG_MEM", "false");
+        // Face buttons do what is printed on them (pressing A is A).
+        nativeSetenv("REX_GAMEPAD_FACE_BUTTONS_BY_POSITION", "false");
 
         GpuDriver driver = GpuDriver.selected(this);
         String driverName = "system";
@@ -102,12 +114,16 @@ public final class RuntimeActivity extends SDLActivity {
             "--gpu_plugin=xenos",
         };
         java.util.ArrayList<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(base));
-        // Troubleshooting: one --setting=value per line in <external files>/args.txt.
+        // Troubleshooting: one --setting=value or REX_NAME=value per line in <external files>/args.txt.
         File extra = new File(root, "args.txt");
         if (extra.isFile()) {
             try {
                 for (String line : java.nio.file.Files.readAllLines(extra.toPath())) {
                     if (line.startsWith("--")) all.add(line.trim());
+                    else if (line.startsWith("REX_") && line.contains("=")) {
+                        int equals = line.indexOf('=');
+                        nativeSetenv(line.substring(0, equals), line.substring(equals + 1).trim());
+                    }
                 }
             } catch (java.io.IOException e) {
                 Log.w("xiii", "could not read args.txt", e);
