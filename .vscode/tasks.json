@@ -1,0 +1,43 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Run tests",
+      "type": "process",
+      "command": "python",
+      "args": ["-I", "-m", "unittest", "discover", "-s", "tests"],
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Check for files that must not be published",
+      "type": "process",
+      "command": "python",
+      "args": ["-I", "tools/check_publish.py"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Extract game discs",
+      "type": "process",
+      "command": "python",
+      "args": [
+        "-I", "tools/discs.py", "extract", "--out", "${input:gameDir}",
+        "${input:disc1}", "${input:disc2}", "${input:disc3}"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Set up Android SDK and NDK (you accept Google's licence)",
+      "type": "process",
+      "command": "powershell",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "tools/setup_android.ps1"],
+      "problemMatcher": []
+    }
+  ],
+  "inputs": [
+    { "id": "gameDir", "type": "promptString", "description": "Folder for the merged game data (outside the repo)", "default": "C:\\dev\\ffxiii-gamedata" },
+    { "id": "disc1", "type": "promptString", "description": "Full path to the Disc 1 ISO" },
+    { "id": "disc2", "type": "promptString", "description": "Full path to the Disc 2 ISO" },
+    { "id": "disc3", "type": "promptString", "description": "Full path to the Disc 3 ISO" }
+  ]
+}

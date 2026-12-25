@@ -1,0 +1,9 @@
+{
+  "files.eol": "\n",
+  "files.exclude": { "**/__pycache__": true },
+  "files.watcherExclude": { "**/generated/**": true, "**/game/**": true, "**/out/**": true },
+  "search.exclude": { "**/generated/**": true, "**/game/**": true, "**/out/**": true },
+  "C_Cpp.intelliSenseEngine": "disabled",
+  "python.testing.unittestEnabled": true,
+  "python.testing.unittestArgs": ["-s", "tests"]
+}
