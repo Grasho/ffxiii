@@ -1,0 +1,26 @@
+# Game content: never commit
+*.iso
+*.xex
+*.bin
+*.wmp
+*.scd
+game/
+generated/
+
+# Shader caches and packages
+*.xsh
+*.xpso
+shader_cache/
+*.apk
+*.aab
+
+# Build output and local files
+build/
+out/
+.cxx/
+.gradle/
+local.properties
+*.keystore
+*.jks
+*.log
+__pycache__/
