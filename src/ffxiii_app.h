@@ -4,6 +4,8 @@
 
 #include <memory>
 
+#include <rex/input/device_assignment.h>
+#include <rex/input/input_system.h>
 #include <rex/rex_app.h>
 
 class FfxiiiApp : public rex::ReXApp {
@@ -18,5 +20,13 @@ class FfxiiiApp : public rex::ReXApp {
   // make it the default so the host build also runs with no arguments for it.
   void OnPreSetup(rex::RuntimeConfig& config) override {
     if (config.gpu_plugin.empty()) config.gpu_plugin = "xenos";
+  }
+
+  // Single-player game: every controller drives player 1. Handhelds such as the AYN Thor list
+  // their built-in pad twice, which would otherwise leave the pad in use on player 2.
+  void OnPostSetup() override {
+    if (auto* input = static_cast<rex::input::InputSystem*>(runtime()->input_system())) {
+      input->SetDeviceAssignment(std::make_unique<rex::input::SharedAssignment>());
+    }
   }
 };
