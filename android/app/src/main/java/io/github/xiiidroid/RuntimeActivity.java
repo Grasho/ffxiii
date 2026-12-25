@@ -82,8 +82,8 @@ public final class RuntimeActivity extends SDLActivity {
         nativeSetenv("REX_READBACK_MEMEXPORT", "false");
         nativeSetenv("REX_CLEAR_MEMORY_PAGE_STATE", "false");
         nativeSetenv("REX_OCCLUSION_QUERY_ENABLE", "false");
-        // Waiting threads spin this long before sleeping; the game hands jobs between threads all frame.
-        nativeSetenv("REX_WAIT_SPIN_US", "50");
+        // Battery: keep the game's own texture filtering, not the runtime's forced 4x anisotropic.
+        nativeSetenv("REX_ANISOTROPIC_OVERRIDE", "-1");
         // Logging costs time on the render thread: warnings and errors only.
         nativeSetenv("REX_LOG_LEVEL", "warn");
         nativeSetenv("REX_VULKAN_SLOW_FRAME_MS", "0");
