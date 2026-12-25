@@ -4,7 +4,7 @@ This project builds on, or plans to build on, the work of others.
 
 | Project | Used for | Licence |
 |---|---|---|
-| [ff13-lr-recomp](https://github.com/Lazaer-YZY/ff13-lr-recomp) by Lazaer-YZY | Android and graphics patches, Android app shell | GPL-3.0 |
+| [ff13-lr-recomp](https://github.com/Lazaer-YZY/ff13-lr-recomp) by Lazaer-YZY | Android and graphics patches, Android app shell, effect-thread waits (src/effect_sync.cpp) | GPL-3.0 |
 | [fnxf_xiii](https://github.com/recomp-nx/fnxf_xiii) by recomp-nx | Final Fantasy XIII function boundaries and game fixes | GPL-3.0 |
 | [ReXGlue](https://github.com/rexglue/rexglue-sdk) | Recompiler and runtime SDK | BSD-3-Clause |
 | [SDL3](https://github.com/libsdl-org/SDL) | Window, input, audio and the Android activity | zlib |
