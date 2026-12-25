@@ -93,7 +93,7 @@ public final class RuntimeActivity extends SDLActivity {
         }
         Log.i("xiii", Logs.device() + ", GPU driver: " + driverName);
 
-        return new String[] {
+        String[] base = new String[] {
             "--game_data_root=" + LauncherActivity.gameDir(this).getAbsolutePath(),
             "--user_data_root=" + user.getAbsolutePath(),
             "--cache_root=" + cache.getAbsolutePath(),
@@ -101,5 +101,18 @@ public final class RuntimeActivity extends SDLActivity {
             "--log_file=" + Logs.nativeLog(this).getAbsolutePath(),
             "--gpu_plugin=xenos",
         };
+        java.util.ArrayList<String> all = new java.util.ArrayList<>(java.util.Arrays.asList(base));
+        // Troubleshooting: one --setting=value per line in <external files>/args.txt.
+        File extra = new File(root, "args.txt");
+        if (extra.isFile()) {
+            try {
+                for (String line : java.nio.file.Files.readAllLines(extra.toPath())) {
+                    if (line.startsWith("--")) all.add(line.trim());
+                }
+            } catch (java.io.IOException e) {
+                Log.w("xiii", "could not read args.txt", e);
+            }
+        }
+        return all.toArray(new String[0]);
     }
 }
