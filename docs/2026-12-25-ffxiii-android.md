@@ -46,14 +46,14 @@
 - [ ] Write; check each tool reports its version; commit.
 
 ### Task 4: SDK with patches, host recompiler
-**Files:** Create `patches/rexglue-sdk/*.patch` (general subset), `patches/README.md`, `tools/setup_sdk.ps1`.
+**Files:** Create `patches/rexglue-sdk/*.patch` (general subset), `patches/README.md`, `tools/setup_sdk.cmd`.
 **Consumes:** `env.ps1`. **Produces:** `C:\dev\rexglue\bin\rexglue.exe`.
 - [ ] Review patches and SDK build scripts for unexpected network or process use.
 - [ ] Apply ff13-lr-recomp patches to 546a082; drop those naming Lightning Returns (0054, 0055, others found by review), listing each dropped one with its reason.
 - [ ] Configure, build, install; `rexglue --version` prints 0.10.1; commit.
 
 ### Task 5: Recompile the game
-**Files:** Create `ffxiii_manifest.toml`, `config/overrides.toml`, `src/main.cpp`, `src/ffxiii_app.h`, `CMakeLists.txt`, `tools/codegen.ps1`.
+**Files:** Create `ffxiii_manifest.toml`, `config/overrides.toml`, `src/main.cpp`, `src/ffxiii_app.h`, `CMakeLists.txt`, `tools/codegen.cmd`.
 **Consumes:** Tasks 2 and 4. **Produces:** `generated/default/` (ignored by git) and a CMake target `ffxiii` (`libmain.so` on Android).
 - [ ] Manifest without fork-only options; overrides from fnxf_xiii with attribution.
 - [ ] Run codegen until it reports no unresolved calls or branches.
@@ -61,13 +61,13 @@
 - [ ] Compile every generated file for the Windows host with clang as a syntax check; commit.
 
 ### Task 6: Android app
-**Files:** Create `android/**`, `tools/build_android.ps1`.
+**Files:** Create `android/**`, `tools/build_android.py`.
 **Consumes:** target `ffxiii`. **Produces:** `android/app/build/outputs/apk/debug/app-debug.apk`; game folder `<external files>/game`; logs in `<external files>/logs`.
 - [ ] Adapt ff13-lr-recomp's app: package `io.github.xiiidroid`, placeholder icon, no second screen, companion or touch features, bundled Turnip pinned by SHA-256.
 - [ ] Build check needs the NDK; until the user runs `setup_android.ps1`, review only and say so.
 
 ### Task 7: Deploy and device check
-**Files:** Create `tools/push_game_data.ps1`, `tools/logs.ps1`, `docs/building.md`.
+**Files:** Create `tools/push_game_data.py`, `tools/logs.py`, `docs/building.md`.
 - [ ] Push `game/` with size-checked resume; collect logcat and app logs; document the whole build.
 - [ ] On the Thor: title screen, then first battle with frame rate recorded.
 

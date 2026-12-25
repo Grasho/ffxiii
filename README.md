@@ -19,7 +19,8 @@ Final Fantasy and Xbox 360 are trademarks of their owners.
 - An arm64 Android device (Android 8.0 or newer is the build minimum; this says
   nothing about which devices can run the game well).
 
-Build instructions will be added once the build works.
+[docs/building.md](docs/building.md) describes the build. Parts of it are still untested
+and are marked there.
 
 ## What is not in this repository
 

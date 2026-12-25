@@ -7,8 +7,22 @@ This project builds on, or plans to build on, the work of others.
 | [ff13-lr-recomp](https://github.com/Lazaer-YZY/ff13-lr-recomp) by Lazaer-YZY | Android and graphics patches, Android app shell | GPL-3.0 |
 | [fnxf_xiii](https://github.com/recomp-nx/fnxf_xiii) by recomp-nx | Final Fantasy XIII function boundaries and game fixes | GPL-3.0 |
 | [ReXGlue](https://github.com/rexglue/rexglue-sdk) | Recompiler and runtime SDK | BSD-3-Clause |
+| [SDL3](https://github.com/libsdl-org/SDL) | Window, input, audio and the Android activity | zlib |
 | [Xenia](https://github.com/xenia-project/xenia) | Xbox 360 research and the renderer ReXGlue derives from | BSD-3-Clause |
-| [libadrenotools](https://github.com/bylaws/libadrenotools) | Loading a custom GPU driver on Android | BSD-2-Clause |
-| [Turnip / Mesa](https://gitlab.freedesktop.org/mesa/mesa) | Vulkan driver for Adreno GPUs | MIT |
+| [libadrenotools](https://github.com/bylaws/libadrenotools), with liblinkernsbypass | Loading a custom GPU driver on Android | BSD-2-Clause |
+| [Turnip / Mesa](https://gitlab.freedesktop.org/mesa/mesa), packaged by [whitebelyash](https://github.com/whitebelyash/AdrenoToolsDrivers) | Vulkan driver for Adreno GPUs, downloaded at build time | MIT |
+| [Gradle](https://github.com/gradle/gradle) wrapper (`android/gradlew*`, `android/gradle/`) | Building the APK | Apache-2.0 |
+
+## Reached through ff13-lr-recomp
+
+Its Android app and SDK patches, which this project adapts, build on these. Some patch
+descriptions name them.
+
+| Project | Contribution | Licence, as ff13-lr-recomp states it |
+|---|---|---|
+| [Lost Odyssey Recomp](https://github.com/freefrank/LostOdysseyRecomp) | Android app layer | GPL-3.0 |
+| [lr-ffxiii-port](https://github.com/leftisthominid/lr-ffxiii-port) by leftisthominid | Android behaviour and runtime fixes | GPL-3.0 |
+| [Lighthing-Recomp](https://github.com/naubasurq/Lighthing-Recomp) | Texture `exp_adjust` fix | MIT |
+| [The Simpsons Game recomp](https://github.com/YesterMester/TheSimpsonsGameRecomp) | Vertex memory export as compute dispatches | GPL-3.0 |
 
 Each project remains under its own licence and copyright.

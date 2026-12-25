@@ -1,6 +1,6 @@
 # FFXIII (Xbox 360) on Android: design
 
-Status: waiting for your approval.
+Status: approved 2026-12-25.
 
 ## Intent
 Play your own copy of the original Final Fantasy XIII (Xbox 360) natively on an AYN Thor Pro/Max, and publish the project on GitHub so others can build it from their own copy.
@@ -44,7 +44,7 @@ Video is expected to need no extra decoder, because the Bink player is part of t
 
 ## Constraints
 - Supported game: Title ID `535107E4`, Media ID `602A3E5A` (your Disc 1). The build refuses anything else.
-- Build tools go in `C:\dev` and the project in `C:\dev\ffxiii`, outside OneDrive. Your discs stay where they are and are only read. About 60 GB of disk is a working allowance; 334 GB is free.
+- Build tools go in `C:\dev` and the project in `C:\dev\ffxiii`, outside OneDrive. Your discs stay where they are and are only read. About 60 GB of disk is a working allowance.
 - Testing needs your Thor connected by USB with USB debugging on. Without it, work stops after goal 1.
 - Downloads (compiler, CMake, Ninja, JDK 17, Android SDK and NDK, Windows headers, source repositories) are listed with sources for your OK before any of them starts.
 
