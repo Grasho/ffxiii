@@ -21,14 +21,23 @@ if(ANDROID)
         add_compile_options(-march=${XIII_ANDROID_MARCH})
     endif()
     # SDLActivity loads libmain.so and calls its SDL_main.
-    add_library(ffxiii SHARED src/main.cpp)
+    add_library(ffxiii SHARED src/main.cpp src/boot_fixes.cpp)
     set_target_properties(ffxiii PROPERTIES OUTPUT_NAME main PREFIX "lib")
     target_link_options(ffxiii PRIVATE -Wl,-z,max-page-size=16384 -Wl,-Bsymbolic-functions)
 else()
-    add_executable(ffxiii WIN32 src/main.cpp)
+    add_executable(ffxiii WIN32 src/main.cpp src/boot_fixes.cpp)
 endif()
 
 rexglue_setup_target(ffxiii GPU_PLUGINS xenos)
+
+# rexglue_setup_target adds -march=armv8-a to these targets on AArch64, and the last -march
+# wins: repeat ours after it.
+if(ANDROID AND XIII_ANDROID_MARCH)
+    target_compile_options(ffxiii PRIVATE -march=${XIII_ANDROID_MARCH})
+    if(TARGET ffxiii_recomp)
+        target_compile_options(ffxiii_recomp PRIVATE -march=${XIII_ANDROID_MARCH})
+    endif()
+endif()
 
 if(ANDROID)
     add_subdirectory(android/native)
