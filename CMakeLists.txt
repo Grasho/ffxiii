@@ -14,12 +14,8 @@ endif()
 include(generated/rexglue.cmake)
 
 if(ANDROID)
-    # The baseline for both supported devices (Snapdragon 8 Gen 2). Set before the targets
-    # are created so the recompiled code gets it too; empty keeps the SDK's ARMv8.0.
+    # The baseline for both supported devices (Snapdragon 8 Gen 2); empty keeps the SDK's ARMv8.0.
     set(XIII_ANDROID_MARCH "armv8.2-a+lse+rcpc+dotprod+fp16" CACHE STRING "-march for Android")
-    if(XIII_ANDROID_MARCH)
-        add_compile_options(-march=${XIII_ANDROID_MARCH})
-    endif()
     # SDLActivity loads libmain.so and calls its SDL_main.
     add_library(ffxiii SHARED src/main.cpp src/boot_fixes.cpp)
     set_target_properties(ffxiii PROPERTIES OUTPUT_NAME main PREFIX "lib")
@@ -31,12 +27,13 @@ endif()
 rexglue_setup_target(ffxiii GPU_PLUGINS xenos)
 
 # rexglue_setup_target adds -march=armv8-a to these targets on AArch64, and the last -march
-# wins: repeat ours after it.
+# wins, so ours goes after it. It must appear only here: CMake drops a repeated option.
 if(ANDROID AND XIII_ANDROID_MARCH)
-    target_compile_options(ffxiii PRIVATE -march=${XIII_ANDROID_MARCH})
-    if(TARGET ffxiii_recomp)
-        target_compile_options(ffxiii_recomp PRIVATE -march=${XIII_ANDROID_MARCH})
-    endif()
+    foreach(xiii_target ffxiii ffxiii_recomp)
+        if(TARGET ${xiii_target})
+            target_compile_options(${xiii_target} PRIVATE -march=${XIII_ANDROID_MARCH} -mtune=cortex-a715)
+        endif()
+    endforeach()
 endif()
 
 if(ANDROID)
