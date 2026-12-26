@@ -15,6 +15,7 @@
 
 #include <rex/cvar.h>
 #include <rex/logging.h>
+#include <rex/ppc/vmx_fp.h>
 
 namespace xiii {
 
@@ -36,7 +37,12 @@ inline void StartLiveTuning() {
         const size_t equals = line.find('=');
         if (equals == std::string::npos) continue;
         const std::string name = line.substr(0, equals), value = line.substr(equals + 1);
-        const bool ok = rex::cvar::SetFlagByName(name, value);
+        bool ok = true;
+        if (name == "vmx_dot_console_rounding") {  // not a cvar: it is read on every dot product
+          rex::ppc::vmx_dot_console_rounding = value != "false";
+        } else {
+          ok = rex::cvar::SetFlagByName(name, value);
+        }
         REXLOG_WARN("live setting {}={} {}", name, value, ok ? "applied" : "refused");
       }
     }

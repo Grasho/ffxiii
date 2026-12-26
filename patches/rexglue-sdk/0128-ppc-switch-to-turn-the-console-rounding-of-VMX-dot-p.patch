@@ -1,0 +1,56 @@
+From 7664973dc90725bf26c1487b2256d728fb9059e3 Mon Sep 17 00:00:00 2001
+From: xiii-droid <xiii-droid@localhost>
+Date: Fri, 25 Dec 2026 20:27:23 -0500
+Subject: [PATCH] ppc: switch to turn the console rounding of VMX dot products
+ off, for testing
+
+---
+ include/rex/ppc/vmx_fp.h | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/include/rex/ppc/vmx_fp.h b/include/rex/ppc/vmx_fp.h
+index 666e5d15..e8a37f64 100644
+--- a/include/rex/ppc/vmx_fp.h
++++ b/include/rex/ppc/vmx_fp.h
+@@ -12,13 +12,18 @@
+ 
+ #pragma once
+ 
++#include <atomic>
+ #include <cstdint>
+ #include <cstring>
+ 
+ #include <simde/x86/sse.h>
++#include <simde/x86/sse4.1.h>
+ 
+ namespace rex::ppc {
+ 
++// Off brings back the host's float32 dot product, to tell whether a fault comes from this one.
++inline std::atomic<bool> vmx_dot_console_rounding{true};
++
+ inline float vmx_dot_sum(double s) {
+   uint64_t b;
+   std::memcpy(&b, &s, 8);
+@@ -41,6 +46,9 @@ inline float vmx_dot_sum(double s) {
+ 
+ // Host lanes 3..0 hold x, y, z, w. The result goes to all four lanes.
+ inline simde__m128 vmx_dot3_ps(simde__m128 a, simde__m128 b) {
++  if (!vmx_dot_console_rounding.load(std::memory_order_relaxed)) {
++    return simde_mm_dp_ps(a, b, 0xEF);
++  }
+   alignas(16) float fa[4], fb[4];
+   simde_mm_store_ps(fa, a);
+   simde_mm_store_ps(fb, b);
+@@ -49,6 +57,9 @@ inline simde__m128 vmx_dot3_ps(simde__m128 a, simde__m128 b) {
+ }
+ 
+ inline simde__m128 vmx_dot4_ps(simde__m128 a, simde__m128 b) {
++  if (!vmx_dot_console_rounding.load(std::memory_order_relaxed)) {
++    return simde_mm_dp_ps(a, b, 0xFF);
++  }
+   alignas(16) float fa[4], fb[4];
+   simde_mm_store_ps(fa, a);
+   simde_mm_store_ps(fb, b);
+-- 
+2.56.1.windows.2
+

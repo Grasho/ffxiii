@@ -34,10 +34,10 @@ Before pushing, run the check (or install it as a pre-push hook):
 
 ## Known problems
 
-- Characters can vanish for about a second at a time in some places. A change to how interrupts
-  are locked may fix it; it is not yet tried on a device. To compare, put
-  `guest_interrupts_take_global_lock=false` (the old way) or `=true` in
-  `Android/data/io.github.xiiidroid/files/live.txt` while the game runs.
+- A side character (Sazh) is not drawn in places. Not yet explained. To test, put
+  `vmx_dot_console_rounding=false` (the old maths) or
+  `guest_interrupts_take_global_lock=false` (the old locking) in
+  `Android/data/io.github.xiiidroid/files/live.txt` before starting the game.
 - Some places pause for one to three seconds.
 
 ## Licence
