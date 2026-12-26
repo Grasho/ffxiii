@@ -32,6 +32,14 @@ Before pushing, run the check (or install it as a pre-push hook):
     python -I tools/check_publish.py
     python -I tools/install_hooks.py
 
+## Known problems
+
+- Characters can vanish for about a second at a time in some places. A change to how interrupts
+  are locked may fix it; it is not yet tried on a device. To compare, put
+  `guest_interrupts_take_global_lock=false` (the old way) or `=true` in
+  `Android/data/io.github.xiiidroid/files/live.txt` while the game runs.
+- Some places pause for one to three seconds.
+
 ## Licence
 
 GPL-3.0, see [LICENSE](LICENSE). Projects this one builds on are listed in
