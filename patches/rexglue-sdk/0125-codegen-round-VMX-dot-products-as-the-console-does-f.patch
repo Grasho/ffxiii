@@ -1,0 +1,126 @@
+From dd407eaacc81fcc4d985ed05fe739bae686bc15b Mon Sep 17 00:00:00 2001
+From: xiii-droid <xiii-droid@localhost>
+Date: Fri, 25 Dec 2026 20:09:04 -0500
+Subject: [PATCH 125/126] codegen: round VMX dot products as the console does
+ (from fnxf_xiii)
+
+---
+ include/rex/ppc/context.h       |  1 +
+ include/rex/ppc/vmx_fp.h        | 60 +++++++++++++++++++++++++++++++++
+ src/codegen/builders/vector.cpp | 15 +++------
+ 3 files changed, 65 insertions(+), 11 deletions(-)
+ create mode 100644 include/rex/ppc/vmx_fp.h
+
+diff --git a/include/rex/ppc/context.h b/include/rex/ppc/context.h
+index fd8628da..61f95090 100644
+--- a/include/rex/ppc/context.h
++++ b/include/rex/ppc/context.h
+@@ -19,6 +19,7 @@
+ 
+ #include <rex/platform/fpscr.h>
+ #include <rex/ppc/func.h>
++#include <rex/ppc/vmx_fp.h>
+ #include <rex/types.h>
+ 
+ #include <simde/x86/avx.h>
+diff --git a/include/rex/ppc/vmx_fp.h b/include/rex/ppc/vmx_fp.h
+new file mode 100644
+index 00000000..666e5d15
+--- /dev/null
++++ b/include/rex/ppc/vmx_fp.h
+@@ -0,0 +1,60 @@
++/**
++ * @file        rex/ppc/vmx_fp.h
++ * @brief       VMX float operations that need more than the host's own SIMD instruction.
++ *
++ * vmsum3fp128 / vmsum4fp128 as the console computes them: float64 products, summed as
++ * (x + z) + y or (x + z) + (y + w), then rounded TOWARD ZERO to single precision. A
++ * float32 dot product rounds to nearest at every step and can differ in the last bit.
++ *
++ * Adapted from fnxf_xiii (GPL-3.0), sdk/include/rex/ppc/vmx_fp.h, which follows
++ * xenia-canary pull request #1342 (BSD).
++ */
++
++#pragma once
++
++#include <cstdint>
++#include <cstring>
++
++#include <simde/x86/sse.h>
++
++namespace rex::ppc {
++
++inline float vmx_dot_sum(double s) {
++  uint64_t b;
++  std::memcpy(&b, &s, 8);
++  const uint32_t e = uint32_t(b >> 52) & 0x7FF;
++  if (e == 0x7FF)  // from an infinity or NaN input
++    return float(s);
++  b &= 0xFFFFFFFFE0000000ull;  // the bits below single precision: toward zero
++  if (e < 1023 - 126) {        // below 2^-126 (or zero): a zero of its sign
++    b &= 0x8000000000000000ull;
++  } else if (e > 1023 + 127) {  // 2^128 and up: overflow gives a quiet NaN
++    const uint32_t q = 0x7FC00000u;
++    float f;
++    std::memcpy(&f, &q, 4);
++    return f;
++  }
++  double t;
++  std::memcpy(&t, &b, 8);
++  return float(t);  // exact
++}
++
++// Host lanes 3..0 hold x, y, z, w. The result goes to all four lanes.
++inline simde__m128 vmx_dot3_ps(simde__m128 a, simde__m128 b) {
++  alignas(16) float fa[4], fb[4];
++  simde_mm_store_ps(fa, a);
++  simde_mm_store_ps(fb, b);
++  const double s = (double(fa[3]) * fb[3] + double(fa[1]) * fb[1]) + double(fa[2]) * fb[2];
++  return simde_mm_set1_ps(vmx_dot_sum(s));
++}
++
++inline simde__m128 vmx_dot4_ps(simde__m128 a, simde__m128 b) {
++  alignas(16) float fa[4], fb[4];
++  simde_mm_store_ps(fa, a);
++  simde_mm_store_ps(fb, b);
++  const double s =
++      (double(fa[3]) * fb[3] + double(fa[1]) * fb[1]) + (double(fa[2]) * fb[2] + double(fa[0]) * fb[0]);
++  return simde_mm_set1_ps(vmx_dot_sum(s));
++}
++
++}  // namespace rex::ppc
+diff --git a/src/codegen/builders/vector.cpp b/src/codegen/builders/vector.cpp
+index 2e0070ae..d87a375f 100644
+--- a/src/codegen/builders/vector.cpp
++++ b/src/codegen/builders/vector.cpp
+@@ -184,23 +184,16 @@ bool build_vlogefp(BuilderContext& ctx) {
+ //=============================================================================
+ 
+ bool build_vmsum3fp128(BuilderContext& ctx) {
+-  // 3-element dot product accounting for guest->host vector element reversal
+-  // 0xEF = dot(yzw) with result broadcast to all elements (see constants doc)
+   ctx.emit_set_flush_mode(true);
+-  ctx.println(
+-      "\tsimde_mm_store_ps({}.f32, simde_mm_dp_ps(simde_mm_load_ps({}.f32), "
+-      "simde_mm_load_ps({}.f32), 0xEF));",
+-      ctx.v(ctx.insn.operands[0]), ctx.v(ctx.insn.operands[1]), ctx.v(ctx.insn.operands[2]));
++  ctx.println("\tsimde_mm_store_ps({}.f32, rex::ppc::vmx_dot3_ps(simde_mm_load_ps({}.f32), simde_mm_load_ps({}.f32)));",
++              ctx.v(ctx.insn.operands[0]), ctx.v(ctx.insn.operands[1]), ctx.v(ctx.insn.operands[2]));
+   return true;
+ }
+ 
+ bool build_vmsum4fp128(BuilderContext& ctx) {
+-  // 4-element dot product: 0xFF = all 4 elements, result to all (see constants doc)
+   ctx.emit_set_flush_mode(true);
+-  ctx.println(
+-      "\tsimde_mm_store_ps({}.f32, simde_mm_dp_ps(simde_mm_load_ps({}.f32), "
+-      "simde_mm_load_ps({}.f32), 0xFF));",
+-      ctx.v(ctx.insn.operands[0]), ctx.v(ctx.insn.operands[1]), ctx.v(ctx.insn.operands[2]));
++  ctx.println("\tsimde_mm_store_ps({}.f32, rex::ppc::vmx_dot4_ps(simde_mm_load_ps({}.f32), simde_mm_load_ps({}.f32)));",
++              ctx.v(ctx.insn.operands[0]), ctx.v(ctx.insn.operands[1]), ctx.v(ctx.insn.operands[2]));
+   return true;
+ }
+ 
+-- 
+2.56.1.windows.2
+

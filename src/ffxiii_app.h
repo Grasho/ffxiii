@@ -8,6 +8,8 @@
 #include <rex/input/input_system.h>
 #include <rex/rex_app.h>
 
+#include "live_tune.h"
+
 class FfxiiiApp : public rex::ReXApp {
  public:
   using rex::ReXApp::ReXApp;
@@ -25,6 +27,9 @@ class FfxiiiApp : public rex::ReXApp {
   // Single-player game: every controller drives player 1. Handhelds such as the AYN Thor list
   // their built-in pad twice, which would otherwise leave the pad in use on player 2.
   void OnPostSetup() override {
+#if defined(__ANDROID__)
+    xiii::StartLiveTuning();
+#endif
     if (auto* input = static_cast<rex::input::InputSystem*>(runtime()->input_system())) {
       input->SetDeviceAssignment(std::make_unique<rex::input::SharedAssignment>());
     }

@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <thread>
 
+#include <rex/cvar.h>
 #include <rex/hook.h>
 
 #if defined(__linux__)
@@ -19,6 +20,13 @@
 #include <unistd.h>
 #include <ctime>
 #endif
+
+// Off runs the game's own spin loops. Both work on the same guest words the same way, so it can
+// be switched while the game runs.
+REXCVAR_DEFINE_BOOL(ffxiii_effect_sync, true, "Game", "Use the sleeping waits for the effect workers");
+
+REX_EXTERN(__imp__sub_8274AFC0);
+REX_EXTERN(__imp__sub_8274B028);
 
 namespace {
 
@@ -97,6 +105,10 @@ void Wait(uint8_t* base, uint32_t address, bool want_zero) {
 // Run-once election: the first caller claims this+48 and stores its value at +32; the others wait
 // for that value. Returns 1 to the first caller only.
 extern "C" REX_FUNC(sub_8274AFC0) {
+  if (!REXCVAR_GET(ffxiii_effect_sync)) {
+    __imp__sub_8274AFC0(ctx, base);
+    return;
+  }
   const uint32_t self = ctx.r3.u32, value = ctx.r4.u32;
   uint32_t expected = 0;
   const bool first = GuestWord(base, self + 48)->compare_exchange_strong(
@@ -113,6 +125,10 @@ extern "C" REX_FUNC(sub_8274AFC0) {
 // Barrier for n threads: arrivals count +32 down; the last one adds n-1 to +36, waits for the
 // others to leave, then clears +48. The others wait for +32 to reach 0 and count +36 down.
 extern "C" REX_FUNC(sub_8274B028) {
+  if (!REXCVAR_GET(ffxiii_effect_sync)) {
+    __imp__sub_8274B028(ctx, base);
+    return;
+  }
   const uint32_t self = ctx.r3.u32, n = ctx.r4.u32;
   if (FetchAdd(base, self + 32, 0xFFFFFFFFu) == 1) {
     Wake(base, self + 32);

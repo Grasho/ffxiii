@@ -1,0 +1,48 @@
+// Change settings while the game runs: write `name=value` lines (cvar names) to
+// files/live.txt on the device and they are applied within a second. For testing, so that
+// trying a renderer setting does not need a restart. Settings that are only read at start
+// still need one.
+
+#pragma once
+
+#if defined(__ANDROID__)
+
+#include <chrono>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <thread>
+
+#include <rex/cvar.h>
+#include <rex/logging.h>
+
+namespace xiii {
+
+inline void StartLiveTuning() {
+  std::thread([] {
+    const char* path = "/sdcard/Android/data/io.github.xiiidroid/files/live.txt";
+    std::string applied;
+    for (;;) {
+      std::this_thread::sleep_for(std::chrono::seconds(1));
+      std::ifstream file(path);
+      if (!file) continue;
+      std::stringstream text;
+      text << file.rdbuf();
+      if (text.str() == applied) continue;
+      applied = text.str();
+      std::string line;
+      while (std::getline(text, line)) {
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        const size_t equals = line.find('=');
+        if (equals == std::string::npos) continue;
+        const std::string name = line.substr(0, equals), value = line.substr(equals + 1);
+        const bool ok = rex::cvar::SetFlagByName(name, value);
+        REXLOG_WARN("live setting {}={} {}", name, value, ok ? "applied" : "refused");
+      }
+    }
+  }).detach();
+}
+
+}  // namespace xiii
+
+#endif
