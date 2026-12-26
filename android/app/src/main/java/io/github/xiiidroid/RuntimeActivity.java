@@ -78,10 +78,8 @@ public final class RuntimeActivity extends SDLActivity {
         nativeSetenv("REX_VULKAN_ALLOW_PRESENT_MODE_IMMEDIATE", "false");
         nativeSetenv("REX_VULKAN_ALLOW_PRESENT_MODE_FIFO_RELAXED", "false");
         nativeSetenv("REX_PRESENT_MAX_HEIGHT", "720");
-        // Speed settings tested on the Thor by ff13-lr-recomp.
-        nativeSetenv("REX_READBACK_MEMEXPORT", "false");
-        nativeSetenv("REX_CLEAR_MEMORY_PAGE_STATE", "false");
-        nativeSetenv("REX_OCCLUSION_QUERY_ENABLE", "false");
+        // ff13-lr-recomp turns off memexport readback, page-state clearing and occlusion queries for
+        // speed. In this game that made characters flash, so all three stay at their defaults.
         // Battery: keep the game's own texture filtering, not the runtime's forced 4x anisotropic.
         nativeSetenv("REX_ANISOTROPIC_OVERRIDE", "-1");
         // Logging costs time on the render thread: warnings and errors only.

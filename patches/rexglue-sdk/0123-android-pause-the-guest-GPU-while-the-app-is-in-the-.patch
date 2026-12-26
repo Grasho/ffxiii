@@ -1,0 +1,159 @@
+From cbf9ffdae2a7df0ef013639272f785bbed6adb67 Mon Sep 17 00:00:00 2001
+From: xiii-droid <xiii-droid@localhost>
+Date: Fri, 25 Dec 2026 19:08:04 -0500
+Subject: [PATCH] android: pause the guest GPU while the app is in the
+ background
+
+The game kept running behind the home screen. A self-suspend did not hold the
+command processor thread on Android, so Pause now waits on a condition variable.
+---
+ include/rex/graphics/command_processor.h |  4 +++-
+ include/rex/graphics/graphics_system.h   |  4 ++--
+ include/rex/system/interfaces/graphics.h |  4 ++++
+ src/graphics/command_processor.cpp       | 14 ++++++++-----
+ src/graphics/graphics_system.cpp         |  6 ++++++
+ src/ui/rex_app.cpp                       | 26 ++++++++++++++++++++++++
+ 6 files changed, 50 insertions(+), 8 deletions(-)
+
+diff --git a/include/rex/graphics/command_processor.h b/include/rex/graphics/command_processor.h
+index 1477de22..5a5e504d 100644
+--- a/include/rex/graphics/command_processor.h
++++ b/include/rex/graphics/command_processor.h
+@@ -298,7 +298,9 @@ class CommandProcessor {
+   Shader* active_vertex_shader_ = nullptr;
+   Shader* active_pixel_shader_ = nullptr;
+ 
+-  bool paused_ = false;
++  std::atomic<bool> paused_ = false;
++  std::mutex pause_mutex_;
++  std::condition_variable pause_cv_;
+ 
+   // By default (such as for tools), post-processing is disabled.
+   // "Desired" is for the external thread managing the post-processing effect.
+diff --git a/include/rex/graphics/graphics_system.h b/include/rex/graphics/graphics_system.h
+index b9d47bc4..52f1dc12 100644
+--- a/include/rex/graphics/graphics_system.h
++++ b/include/rex/graphics/graphics_system.h
+@@ -86,8 +86,8 @@ class GraphicsSystem : public system::IGraphicsSystem {
+                                bool blocking) override;
+ 
+   bool is_paused() const { return paused_; }
+-  void Pause();
+-  void Resume();
++  void Pause() override;
++  void Resume() override;
+ 
+   bool Save(::rex::stream::ByteStream* stream);
+   bool Restore(::rex::stream::ByteStream* stream);
+diff --git a/include/rex/system/interfaces/graphics.h b/include/rex/system/interfaces/graphics.h
+index d54df866..910d3f60 100644
+--- a/include/rex/system/interfaces/graphics.h
++++ b/include/rex/system/interfaces/graphics.h
+@@ -91,6 +91,10 @@ class IGraphicsSystem {
+     return SetupGuestGpu(function_dispatcher, kernel_state);
+   }
+ 
++  // Stops and restarts guest GPU work, e.g. while the app is in the background.
++  virtual void Pause() {}
++  virtual void Resume() {}
++
+   virtual void Shutdown() = 0;
+ };
+ 
+diff --git a/src/graphics/command_processor.cpp b/src/graphics/command_processor.cpp
+index 578f9277..fbbad260 100644
+--- a/src/graphics/command_processor.cpp
++++ b/src/graphics/command_processor.cpp
+@@ -304,9 +304,11 @@ void CommandProcessor::Pause() {
+   paused_ = true;
+ 
+   thread::Fence fence;
+-  CallInThread([&fence]() {
++  CallInThread([this, &fence]() {
+     fence.Signal();
+-    thread::Thread::GetCurrentThread()->Suspend();
++    // Hold the worker here until Resume. A self-suspend did not stop it on Android.
++    std::unique_lock<std::mutex> lock(pause_mutex_);
++    pause_cv_.wait(lock, [this] { return !paused_.load(); });
+   });
+ 
+   fence.Wait();
+@@ -316,9 +318,11 @@ void CommandProcessor::Resume() {
+   if (!paused_) {
+     return;
+   }
+-  paused_ = false;
+-
+-  worker_thread_->thread()->Resume();
++  {
++    std::lock_guard<std::mutex> lock(pause_mutex_);
++    paused_ = false;
++  }
++  pause_cv_.notify_all();
+ }
+ 
+ bool CommandProcessor::Save(::rex::stream::ByteStream* stream) {
+diff --git a/src/graphics/graphics_system.cpp b/src/graphics/graphics_system.cpp
+index c30d17dd..549c658f 100644
+--- a/src/graphics/graphics_system.cpp
++++ b/src/graphics/graphics_system.cpp
+@@ -175,6 +175,12 @@ X_STATUS GraphicsSystem::SetupGuestGpu(runtime::FunctionDispatcher* function_dis
+         uint32_t stats_count = 0, stats_late = 0, stats_bunched = 0;
+         while (vsync_worker_running_) {
+           uint64_t current_time = chrono::Clock::QueryGuestTickCount();
++          if (command_processor_->is_paused()) {
++            // No vertical blanks while paused, and no burst of them afterwards.
++            rex::thread::Sleep(std::chrono::milliseconds(100));
++            last_frame_time = chrono::Clock::QueryGuestTickCount();
++            continue;
++          }
+           uint64_t interval_ticks =
+               REXCVAR_GET(vsync) ? vsync_interval_ticks : no_vsync_interval_ticks;
+           const bool log_stats = REXCVAR_GET(vsync_log_stats);
+diff --git a/src/ui/rex_app.cpp b/src/ui/rex_app.cpp
+index 05b3974a..61b8bb35 100644
+--- a/src/ui/rex_app.cpp
++++ b/src/ui/rex_app.cpp
+@@ -10,6 +10,11 @@
+  */
+ 
+ #include <rex/rex_app.h>
++#include <rex/platform.h>
++#include <rex/system/interfaces/graphics.h>
++#if REX_PLATFORM_ANDROID
++#include <SDL3/SDL_events.h>
++#endif
+ 
+ #include <cstdlib>
+ #include <functional>
+@@ -258,6 +263,27 @@ bool ReXApp::ConstructRuntime(const PathConfig& paths) {
+     });
+   }
+ 
++#if REX_PLATFORM_ANDROID
++  // Android keeps the process running behind the home screen, and the game with it. Holding the
++  // GPU thread stops the guest too, which waits on it for every frame.
++  SDL_AddEventWatch(
++      [](void* userdata, SDL_Event* event) -> bool {
++        auto* graphics = static_cast<rex::system::IGraphicsSystem*>(userdata);
++        if (event->type >= SDL_EVENT_TERMINATING && event->type <= SDL_EVENT_DID_ENTER_FOREGROUND) {
++          REXLOG_WARN("app lifecycle event {:#x}", uint32_t(event->type));
++        }
++        if (event->type == SDL_EVENT_DID_ENTER_BACKGROUND) {
++          graphics->Pause();
++          REXLOG_WARN("guest GPU paused");
++        } else if (event->type == SDL_EVENT_WILL_ENTER_FOREGROUND ||
++                   event->type == SDL_EVENT_TERMINATING || event->type == SDL_EVENT_QUIT) {
++          graphics->Resume();
++        }
++        return true;
++      },
++      runtime_->graphics_system());
++#endif
++
+   std::string xex_image = "game:\\default.xex";
+   OnLoadXexImage(xex_image);
+ 
+-- 
+2.56.1.windows.2
+
