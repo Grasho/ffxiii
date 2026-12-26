@@ -38,6 +38,7 @@ Before pushing, run the check (or install it as a pre-push hook):
   `vmx_dot_console_rounding=false` (the old maths) or
   `guest_interrupts_take_global_lock=false` (the old locking) in
   `Android/data/io.github.xiiidroid/files/live.txt` before starting the game.
+- Character models still flicker in places. Not yet solved.
 - Some places pause for one to three seconds.
 
 ## Licence
