@@ -34,11 +34,7 @@ Before pushing, run the check (or install it as a pre-push hook):
 
 ## Known problems
 
-- A side character (Sazh) is not drawn in places. Not yet explained. To test, put
-  `vmx_dot_console_rounding=false` (the old maths) or
-  `guest_interrupts_take_global_lock=false` (the old locking) in
-  `Android/data/io.github.xiiidroid/files/live.txt` before starting the game.
-- Some places pause for one to three seconds.
+None known at the moment. Only the opening chapter has been played so far, so expect some.
 
 ## Licence
 
