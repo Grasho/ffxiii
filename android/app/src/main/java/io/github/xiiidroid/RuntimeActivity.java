@@ -78,8 +78,11 @@ public final class RuntimeActivity extends SDLActivity {
         nativeSetenv("REX_VULKAN_ALLOW_PRESENT_MODE_IMMEDIATE", "false");
         nativeSetenv("REX_VULKAN_ALLOW_PRESENT_MODE_FIFO_RELAXED", "false");
         nativeSetenv("REX_PRESENT_MAX_HEIGHT", "720");
-        // ff13-lr-recomp turns off memexport readback, page-state clearing and occlusion queries for
-        // speed. In this game that made characters flash, so all three stay at their defaults.
+        // Copying the results of memexport draws back for the CPU froze the game for 3.5 s where the
+        // party jumps across to the next area: 290 draws in one frame, each declaring 32 MB.
+        nativeSetenv("REX_READBACK_MEMEXPORT", "false");
+        // ff13-lr-recomp also turns off page-state clearing and occlusion queries for speed. Not
+        // needed here, so both stay at their defaults.
         // Battery: keep the game's own texture filtering, not the runtime's forced 4x anisotropic.
         nativeSetenv("REX_ANISOTROPIC_OVERRIDE", "-1");
         // Logging costs time on the render thread: warnings and errors only.

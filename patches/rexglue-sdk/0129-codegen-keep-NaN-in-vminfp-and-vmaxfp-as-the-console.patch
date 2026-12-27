@@ -1,0 +1,176 @@
+From 84d4b6d47ce1889afb9c57ccf54821e243aa3856 Mon Sep 17 00:00:00 2001
+From: xiii-droid <xiii-droid@localhost>
+Date: Sun, 27 Dec 2026 12:00:59 -0500
+Subject: [PATCH] codegen: keep NaN in vminfp and vmaxfp, as the console does
+
+The host's min and max return the second operand when the first is NaN. FINAL
+FANTASY XIII grows the bounding box of its object octree with these: one object
+with NaN bounds, and the box shrank to whatever object came after it. The view
+culling then dropped every character at once, from one frame to the next.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ include/rex/ppc/vmx_fp.h        | 26 +++++++++++++++++++++++++-
+ src/codegen/builders/vector.cpp | 12 ++++++++++--
+ tests/ppc/asm/instr_vmaxfp.s    | 11 +++++++++++
+ tests/ppc/asm/instr_vmaxfp128.s | 11 +++++++++++
+ tests/ppc/asm/instr_vminfp.s    | 11 +++++++++++
+ tests/ppc/asm/instr_vminfp128.s | 11 +++++++++++
+ 6 files changed, 79 insertions(+), 3 deletions(-)
+
+diff --git a/include/rex/ppc/vmx_fp.h b/include/rex/ppc/vmx_fp.h
+index e8a37f64..d6b82726 100644
+--- a/include/rex/ppc/vmx_fp.h
++++ b/include/rex/ppc/vmx_fp.h
+@@ -6,7 +6,10 @@
+  * (x + z) + y or (x + z) + (y + w), then rounded TOWARD ZERO to single precision. A
+  * float32 dot product rounds to nearest at every step and can differ in the last bit.
+  *
+- * Adapted from fnxf_xiii (GPL-3.0), sdk/include/rex/ppc/vmx_fp.h, which follows
++ * vminfp / vmaxfp: a NaN on either side gives a NaN, and -0 is below +0. The host's min and
++ * max return the second operand instead, which loses the NaN.
++ *
++ * The dot products are adapted from fnxf_xiii (GPL-3.0), sdk/include/rex/ppc/vmx_fp.h, which follows
+  * xenia-canary pull request #1342 (BSD).
+  */
+ 
+@@ -18,6 +21,9 @@
+ 
+ #include <simde/x86/sse.h>
+ #include <simde/x86/sse4.1.h>
++#if defined(__aarch64__)
++#include <arm_neon.h>
++#endif
+ 
+ namespace rex::ppc {
+ 
+@@ -68,4 +74,22 @@ inline simde__m128 vmx_dot4_ps(simde__m128 a, simde__m128 b) {
+   return simde_mm_set1_ps(vmx_dot_sum(s));
+ }
+ 
++inline simde__m128 vmx_min_ps(simde__m128 a, simde__m128 b) {
++#if defined(__aarch64__)
++  return simde__m128_from_neon_f32(vminq_f32(simde__m128_to_neon_f32(a), simde__m128_to_neon_f32(b)));
++#else
++  const simde__m128 least = simde_mm_or_ps(simde_mm_min_ps(a, b), simde_mm_min_ps(b, a));
++  return simde_mm_blendv_ps(least, simde_mm_add_ps(a, b), simde_mm_cmpunord_ps(a, b));
++#endif
++}
++
++inline simde__m128 vmx_max_ps(simde__m128 a, simde__m128 b) {
++#if defined(__aarch64__)
++  return simde__m128_from_neon_f32(vmaxq_f32(simde__m128_to_neon_f32(a), simde__m128_to_neon_f32(b)));
++#else
++  const simde__m128 greatest = simde_mm_and_ps(simde_mm_max_ps(a, b), simde_mm_max_ps(b, a));
++  return simde_mm_blendv_ps(greatest, simde_mm_add_ps(a, b), simde_mm_cmpunord_ps(a, b));
++#endif
++}
++
+ }  // namespace rex::ppc
+diff --git a/src/codegen/builders/vector.cpp b/src/codegen/builders/vector.cpp
+index d87a375f..6deee0aa 100644
+--- a/src/codegen/builders/vector.cpp
++++ b/src/codegen/builders/vector.cpp
+@@ -115,13 +115,21 @@ bool build_vnmsubfp(BuilderContext& ctx) {
+ 
+ bool build_vmaxfp(BuilderContext& ctx) {
+   ctx.emit_set_flush_mode(true);
+-  ctx.emit_vec_fp_binary("max");
++  // Not the host's max: that one drops a NaN in the first operand.
++  ctx.println(
++      "\tsimde_mm_store_ps({}.f32, rex::ppc::vmx_max_ps(simde_mm_load_ps({}.f32), "
++      "simde_mm_load_ps({}.f32)));",
++      ctx.v(ctx.insn.operands[0]), ctx.v(ctx.insn.operands[1]), ctx.v(ctx.insn.operands[2]));
+   return true;
+ }
+ 
+ bool build_vminfp(BuilderContext& ctx) {
+   ctx.emit_set_flush_mode(true);
+-  ctx.emit_vec_fp_binary("min");
++  // Not the host's min: that one drops a NaN in the first operand.
++  ctx.println(
++      "\tsimde_mm_store_ps({}.f32, rex::ppc::vmx_min_ps(simde_mm_load_ps({}.f32), "
++      "simde_mm_load_ps({}.f32)));",
++      ctx.v(ctx.insn.operands[0]), ctx.v(ctx.insn.operands[1]), ctx.v(ctx.insn.operands[2]));
+   return true;
+ }
+ 
+diff --git a/tests/ppc/asm/instr_vmaxfp.s b/tests/ppc/asm/instr_vmaxfp.s
+index 2da29fd6..306655ba 100644
+--- a/tests/ppc/asm/instr_vmaxfp.s
++++ b/tests/ppc/asm/instr_vmaxfp.s
+@@ -8,3 +8,14 @@ test_vmaxfp_1:
+   #_ REGISTER_OUT v0 [41200000, 41A00000, 41700000, 41F00000]
+   #_ REGISTER_OUT v3 [41200000, C1200000, 41700000, C1700000]
+   #_ REGISTER_OUT v4 [C1200000, 41A00000, C1A00000, 41F00000]
++
++test_vmaxfp_nan:
++  # v3 = [NaN, 1.0, 15.0, 0.0]
++  # v4 = [1.0, NaN, -20.0, -0.0]
++  #_ REGISTER_IN v3 [7FC00000, 3F800000, 41700000, 00000000]
++  #_ REGISTER_IN v4 [3F800000, 7FC00000, C1A00000, 80000000]
++  vmaxfp v0, v3, v4
++  blr
++  #_ REGISTER_OUT v0 [7FC00000, 7FC00000, 41700000, 00000000]
++  #_ REGISTER_OUT v3 [7FC00000, 3F800000, 41700000, 00000000]
++  #_ REGISTER_OUT v4 [3F800000, 7FC00000, C1A00000, 80000000]
+diff --git a/tests/ppc/asm/instr_vmaxfp128.s b/tests/ppc/asm/instr_vmaxfp128.s
+index fa86a87b..ff32c97c 100644
+--- a/tests/ppc/asm/instr_vmaxfp128.s
++++ b/tests/ppc/asm/instr_vmaxfp128.s
+@@ -8,3 +8,14 @@ test_vmaxfp128_1:
+   #_ REGISTER_OUT v0 [41200000, 41A00000, 41700000, 41F00000]
+   #_ REGISTER_OUT v3 [41200000, C1200000, 41700000, C1700000]
+   #_ REGISTER_OUT v4 [C1200000, 41A00000, C1A00000, 41F00000]
++
++test_vmaxfp128_nan:
++  # v3 = [NaN, 1.0, 15.0, 0.0]
++  # v4 = [1.0, NaN, -20.0, -0.0]
++  #_ REGISTER_IN v3 [7FC00000, 3F800000, 41700000, 00000000]
++  #_ REGISTER_IN v4 [3F800000, 7FC00000, C1A00000, 80000000]
++  vmaxfp128 v0, v3, v4
++  blr
++  #_ REGISTER_OUT v0 [7FC00000, 7FC00000, 41700000, 00000000]
++  #_ REGISTER_OUT v3 [7FC00000, 3F800000, 41700000, 00000000]
++  #_ REGISTER_OUT v4 [3F800000, 7FC00000, C1A00000, 80000000]
+diff --git a/tests/ppc/asm/instr_vminfp.s b/tests/ppc/asm/instr_vminfp.s
+index 149859c0..dc1ed977 100644
+--- a/tests/ppc/asm/instr_vminfp.s
++++ b/tests/ppc/asm/instr_vminfp.s
+@@ -8,3 +8,14 @@ test_vminfp_1:
+   #_ REGISTER_OUT v0 [C1200000, C1200000, C1A00000, C1700000]
+   #_ REGISTER_OUT v3 [41200000, C1200000, 41700000, C1700000]
+   #_ REGISTER_OUT v4 [C1200000, 41A00000, C1A00000, 41F00000]
++
++test_vminfp_nan:
++  # v3 = [NaN, 1.0, 15.0, 0.0]
++  # v4 = [1.0, NaN, -20.0, -0.0]
++  #_ REGISTER_IN v3 [7FC00000, 3F800000, 41700000, 00000000]
++  #_ REGISTER_IN v4 [3F800000, 7FC00000, C1A00000, 80000000]
++  vminfp v0, v3, v4
++  blr
++  #_ REGISTER_OUT v0 [7FC00000, 7FC00000, C1A00000, 80000000]
++  #_ REGISTER_OUT v3 [7FC00000, 3F800000, 41700000, 00000000]
++  #_ REGISTER_OUT v4 [3F800000, 7FC00000, C1A00000, 80000000]
+diff --git a/tests/ppc/asm/instr_vminfp128.s b/tests/ppc/asm/instr_vminfp128.s
+index 566dbff3..cd7285d2 100644
+--- a/tests/ppc/asm/instr_vminfp128.s
++++ b/tests/ppc/asm/instr_vminfp128.s
+@@ -8,3 +8,14 @@ test_vminfp128_1:
+   #_ REGISTER_OUT v0 [C1200000, C1200000, C1A00000, C1700000]
+   #_ REGISTER_OUT v3 [41200000, C1200000, 41700000, C1700000]
+   #_ REGISTER_OUT v4 [C1200000, 41A00000, C1A00000, 41F00000]
++
++test_vminfp128_nan:
++  # v3 = [NaN, 1.0, 15.0, 0.0]
++  # v4 = [1.0, NaN, -20.0, -0.0]
++  #_ REGISTER_IN v3 [7FC00000, 3F800000, 41700000, 00000000]
++  #_ REGISTER_IN v4 [3F800000, 7FC00000, C1A00000, 80000000]
++  vminfp128 v0, v3, v4
++  blr
++  #_ REGISTER_OUT v0 [7FC00000, 7FC00000, C1A00000, 80000000]
++  #_ REGISTER_OUT v3 [7FC00000, 3F800000, 41700000, 00000000]
++  #_ REGISTER_OUT v4 [3F800000, 7FC00000, C1A00000, 80000000]
+-- 
+2.56.1.windows.2
+

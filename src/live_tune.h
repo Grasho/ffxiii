@@ -17,12 +17,18 @@
 #include <rex/logging.h>
 #include <rex/ppc/vmx_fp.h>
 
+#include "trace.h"
+
 namespace xiii {
 
 inline void StartLiveTuning() {
+#if defined(XIII_TRACE)
+  StartTrace();
+#endif
   std::thread([] {
     const char* path = "/sdcard/Android/data/io.github.xiiidroid/files/live.txt";
     std::string applied;
+    std::string dumped;  // the last trace_dump value acted on
     for (;;) {
       std::this_thread::sleep_for(std::chrono::seconds(1));
       std::ifstream file(path);
@@ -40,6 +46,11 @@ inline void StartLiveTuning() {
         bool ok = true;
         if (name == "vmx_dot_console_rounding") {  // not a cvar: it is read on every dot product
           rex::ppc::vmx_dot_console_rounding = value != "false";
+#if defined(XIII_TRACE)
+        } else if (name == "trace_dump") {  // a new value writes the trace
+          if (value != dumped) DumpTrace();
+          dumped = value;
+#endif
         } else {
           ok = rex::cvar::SetFlagByName(name, value);
         }

@@ -18,7 +18,8 @@ rem Refuse anything but the supported release.
 python -I "%~dp0check_xex.py" "%XIII_ROOT%\game\default.xex" || exit /b 1
 
 pushd "%XIII_ROOT%"
-"%REXGLUE_PREFIX%\bin\rexglue.exe" codegen ffxiii_manifest.toml
+rem Forced: without it, a changed translator is not noticed and nothing is regenerated.
+"%REXGLUE_PREFIX%\bin\rexglue.exe" codegen --force ffxiii_manifest.toml
 set "XIII_RC=%errorlevel%"
 popd
 exit /b %XIII_RC%

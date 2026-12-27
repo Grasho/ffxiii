@@ -17,7 +17,9 @@ JDK = Path(os.environ.get("JAVA_HOME", r"C:\dev\jdk17"))
 SDK_SOURCE = Path(os.environ.get("REXGLUE_SDK_SOURCE", r"C:\dev\rexglue-sdk"))
 PREFIX = Path(os.environ.get("REXGLUE_ANDROID_PREFIX", r"C:\dev\rexglue-android"))
 NDK = SDK / "ndk" / "28.2.13676358"
-BUILD = REPO / "out" / "build" / "android-arm64"
+# XIII_TRACE=1 makes the diagnostic build (CMakeLists.txt), in a directory of its own.
+TRACE = os.environ.get("XIII_TRACE") == "1"
+BUILD = REPO / "out" / "build" / ("android-arm64-trace" if TRACE else "android-arm64")
 SDK_BUILD = REPO / "out" / "build" / "rexglue-android"
 JNI = REPO / "android" / "app" / "src" / "main" / "jniLibs" / "arm64-v8a"
 APK = REPO / "android" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
@@ -86,7 +88,8 @@ def build_native():
     need(PREFIX / "lib" / "cmake" / "rexglue", "Android ReXGlue SDK (run the sdk step)")
     prefix = PREFIX.as_posix()
     configure(REPO, BUILD, f"-DCMAKE_PREFIX_PATH={prefix}", f"-DCMAKE_FIND_ROOT_PATH={prefix}",
-              "-DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH", f"-Drexglue_DIR={prefix}/lib/cmake/rexglue")
+              "-DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH", f"-Drexglue_DIR={prefix}/lib/cmake/rexglue",
+              f"-DXIII_TRACE={'ON' if TRACE else 'OFF'}")
     run(tool("cmake"), "--build", BUILD, "--target", "ffxiii")
 
     toolchain = NDK / "toolchains/llvm/prebuilt/windows-x86_64"
