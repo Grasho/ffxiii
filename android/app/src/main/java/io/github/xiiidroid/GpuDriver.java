@@ -63,10 +63,23 @@ final class GpuDriver {
             if (library.contains("/") || !new File(directory, library).isFile()) {
                 throw new IOException("driver library missing: " + library);
             }
+            deleteOthers(root, directory);
             return new GpuDriver(directory, library);
         } catch (Exception e) {
             Log.e("xiii", "bundled Turnip unavailable, using the system driver", e);
             return null;
+        }
+    }
+
+    /** The copies earlier installs unpacked: flat directories of about 14 MB each. */
+    private static void deleteOthers(File root, File keep) {
+        File[] copies = root.listFiles(File::isDirectory);
+        if (copies == null) return;
+        for (File copy : copies) {
+            if (copy.equals(keep)) continue;
+            File[] files = copy.listFiles();
+            if (files != null) for (File file : files) file.delete();
+            copy.delete();
         }
     }
 
