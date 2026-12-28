@@ -143,10 +143,10 @@ public final class LauncherActivity extends Activity {
 
         list.addView(heading(R.string.fps_title));
         RadioGroup rates = new RadioGroup(this);
-        RadioButton thirty = radio(R.string.fps_30);
         RadioButton sixty = radio(R.string.fps_60);
-        rates.addView(thirty, row(34, 0));
+        RadioButton thirty = radio(R.string.fps_30);
         rates.addView(sixty, row(34, 0));
+        rates.addView(thirty, row(34, 0));
         rates.check((sixty(this) ? sixty : thirty).getId());
         rates.setOnCheckedChangeListener((group, id) ->
             StartPicture.preferences(this).edit().putBoolean("fps_60", id == sixty.getId()).apply());
@@ -251,9 +251,9 @@ public final class LauncherActivity extends Activity {
         }, "start picture").start();
     }
 
-    /** 60 frames a second chosen in the options; the default is the game's own 30. */
+    /** 60 frames a second unless the player chose the console's 30 in the options. */
     static boolean sixty(Activity activity) {
-        return StartPicture.preferences(activity).getBoolean("fps_60", false);
+        return StartPicture.preferences(activity).getBoolean("fps_60", true);
     }
 
     static File gameDir(Activity activity) {

@@ -16,7 +16,7 @@ final class GameCheck {
     /** Null when the folder is usable, else a message for the player. */
     static String problem(File game) {
         File xex = new File(game, "default.xex");
-        if (!xex.isFile()) return "default.xex is missing from the game folder. Copy the game data first.";
+        if (!xex.isFile()) return "The game data is missing. Copy it from your PC first: see docs/building.md on the project page.";
         int[] ids;
         try {
             ids = readIds(xex);

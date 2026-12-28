@@ -94,4 +94,4 @@ if ($missing.Count -gt 0) {
 
 Write-Host ''
 Write-Host "Android SDK and NDK are ready in $sdk."
-Write-Host 'Next step: tell your Claude Code session that setup_android.ps1 finished, so the Android app can be build-checked.'
+Write-Host 'Next: step 3 in docs\building.md.'
