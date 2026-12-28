@@ -1,3 +1,5 @@
 # Windows' cmd needs CRLF in batch files; patches must stay byte for byte.
 *.cmd text eol=crlf
 *.patch -text
+# The translator writes its project file back with LF; without this it always looks changed.
+*.toml text eol=lf

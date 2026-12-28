@@ -3,8 +3,10 @@
 From three disc images to the game on your handheld. You type a few commands and wait; no
 programming is needed. Most of the time goes into downloads, the first build and the 16 GB copy.
 
-**Tested on** one Windows 11 PC (16 threads, 32 GB of memory) and one AYN Thor. The steps have not
-been repeated on a freshly installed PC, so tell us if something is missing.
+**Tested on** one Windows 11 PC (16 threads, 32 GB of memory) and one AYN Thor. Steps 2, 3, 5 and the
+build in step 6 were repeated on a fresh copy of the project: about 9 minutes for step 3, 20 seconds
+for step 5 and 3 minutes for the build. Installing the tools (step 1) has not been repeated on a
+new PC, so tell us if something is missing.
 
 **Space on the PC:** about 15 GB for the game data, 12 GB for tools and build files, plus Visual
 Studio and your disc images.
