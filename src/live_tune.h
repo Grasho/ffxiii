@@ -24,7 +24,7 @@
 
 namespace xiii {
 
-// reload_present applies changed present_* settings.
+// reload_present applies changed present_* and movie sharpness settings.
 inline void StartLiveTuning(std::function<void()> reload_present) {
 #if defined(XIII_TRACE)
   StartTrace();
@@ -63,7 +63,9 @@ inline void StartLiveTuning(std::function<void()> reload_present) {
 #endif
         } else {
           ok = rex::cvar::SetFlagByName(name, value);
-          if (ok && name.rfind("present_", 0) == 0) reload_present();
+          if (ok && (name.rfind("present_", 0) == 0 || name == "ffxiii_movie_sharpness_reduction")) {
+            reload_present();
+          }
         }
         REXLOG_WARN("live setting {}={} {}", name, value, ok ? "applied" : "refused");
       }

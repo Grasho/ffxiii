@@ -3,7 +3,9 @@
 #pragma once
 
 #include <memory>
+#include <string>
 
+#include <rex/cvar.h>
 #include <rex/input/device_assignment.h>
 #include <rex/input/input_system.h>
 #include <rex/rex_app.h>
@@ -11,6 +13,7 @@
 #include <rex/ui/presenter.h>
 
 #include "live_tune.h"
+#include "movies.h"
 #include "thread_cores.h"
 
 class FfxiiiApp : public rex::ReXApp {
@@ -31,18 +34,38 @@ class FfxiiiApp : public rex::ReXApp {
   // their built-in pad twice, which would otherwise leave the pad in use on player 2.
   void OnPostSetup() override {
 #if defined(__ANDROID__)
-    xiii::StartLiveTuning([this] {
+    auto reload_present = [this] {
       app_context().CallInUIThread([this] {
         auto* graphics = runtime() ? runtime()->graphics_system() : nullptr;
         if (graphics && graphics->presenter()) {
+          UseMovieSharpness();
           graphics->presenter()->ReloadGuestOutputPaintConfigFromUIThread();
         }
       });
-    });
+    };
+    xiii::SetMovieCallback(reload_present);
+    xiii::StartLiveTuning(reload_present);
     xiii::StartCoreKeeper();
 #endif
     if (auto* input = static_cast<rex::input::InputSystem*>(runtime()->input_system())) {
       input->SetDeviceAssignment(std::make_unique<rex::input::SharedAssignment>());
     }
   }
+
+ private:
+  // On the UI thread. Through the setting, not the presenter's config object: parts of that
+  // object only exist inside the SDK's own build.
+  void UseMovieSharpness() {
+    constexpr const char* kName = "present_fsr_sharpness_reduction";
+    const double reduction = xiii::MovieSharpnessReduction();
+    if (reduction >= 0) {
+      if (normal_sharpness_.empty()) normal_sharpness_ = rex::cvar::GetFlagByName(kName);
+      rex::cvar::SetFlagByName(kName, std::to_string(reduction));
+    } else if (!normal_sharpness_.empty()) {
+      rex::cvar::SetFlagByName(kName, normal_sharpness_);
+      normal_sharpness_.clear();
+    }
+  }
+
+  std::string normal_sharpness_;  // set while a movie has its own
 };

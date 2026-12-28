@@ -21,11 +21,14 @@
 #include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <functional>
+#include <utility>
 
 #include <rex/cvar.h>
 #include <rex/hook.h>
 #include <rex/logging.h>
 
+#include "movies.h"
 #include "thread_cores.h"
 
 REXCVAR_DEFINE_INT32(ffxiii_fps, 30, "Game", "Frame rate: 30 (the game's own) or 60")
@@ -36,6 +39,11 @@ REXCVAR_DEFINE_INT32(ffxiii_fps_load_budget_us, 3000, "Game",
     .range(0, 16000);
 REXCVAR_DEFINE_BOOL(ffxiii_fps_ik_step, true, "Game",
                     "At 60: step the characters' look-at and foot placement by the real frame time");
+// The movies are 1024x576 and compressed. Sharpening after the upscale brings out the compression too.
+REXCVAR_DEFINE_DOUBLE(ffxiii_movie_sharpness_reduction, -1.0, "Game",
+                      "While a prerendered movie plays: FSR sharpness reduction in stops, 0 (sharpest) "
+                      "to 2 (-1: as in play)")
+    .range(-1.0, 2.0);
 REXCVAR_DEFINE_BOOL(ffxiii_fps_log, false, "Game", "Log the game's frame steps every 10 s");
 
 REX_EXTERN(__imp__sub_827256D0);  // sets vertical blanks per frame, then swaps (pacer)
@@ -53,6 +61,7 @@ constexpr float kFps60 = 60000.0f / 1001.0f;
 constexpr double kTicksPerSecond = 300000.0;  // the unit of the game's frame step
 
 std::atomic<int> g_open_movies{0};
+std::function<void()> g_movie_callback;
 thread_local uint64_t t_loading_since_us = 0;
 
 std::atomic<uint32_t>* GuestWord(uint8_t* base, uint32_t address) {
@@ -96,6 +105,17 @@ bool Sixty() {
 }
 
 }  // namespace
+
+namespace xiii {
+
+double MovieSharpnessReduction() {
+  return g_open_movies.load(std::memory_order_relaxed) ? REXCVAR_GET(ffxiii_movie_sharpness_reduction)
+                                                       : -1.0;
+}
+
+void SetMovieCallback(std::function<void()> callback) { g_movie_callback = std::move(callback); }
+
+}  // namespace xiii
 
 REX_HOOK_RAW(sub_827256D0) {
   const uint32_t pacer = ctx.r3.u32;  // +4 wanted frame rate
@@ -170,7 +190,10 @@ REX_HOOK_RAW(sub_828D7F90) {
 
 REX_HOOK_RAW(sub_826AC9D0) {
   __imp__sub_826AC9D0(ctx, base);
-  if (ctx.r3.u32 != 0xFFFFFFFFu) g_open_movies.fetch_add(1, std::memory_order_relaxed);
+  if (ctx.r3.u32 == 0xFFFFFFFFu) return;
+  if (g_open_movies.fetch_add(1, std::memory_order_relaxed) == 0 && g_movie_callback) {
+    g_movie_callback();
+  }
 }
 
 REX_HOOK_RAW(sub_826AC6F8) {
@@ -180,4 +203,5 @@ REX_HOOK_RAW(sub_826AC6F8) {
   int count = g_open_movies.load(std::memory_order_relaxed);
   while (count > 0 && !g_open_movies.compare_exchange_weak(count, count - 1)) {
   }
+  if (count == 1 && g_movie_callback) g_movie_callback();
 }
