@@ -1,36 +1,39 @@
 # xiii-droid
 
-Play the Xbox 360 version of the original Final Fantasy XIII as a native Android app at
-60 FPS, built by you from your own discs. Made for and tested on the AYN Thor.
+Play Final Fantasy XIII, the Xbox 360 version, on an Android handheld at 60 FPS. It runs as a
+native app, not in an emulator. You bring your own three game discs.
 
-It is not an emulator: a PC translates the game's program into C++ once and compiles it for
-the handheld. An unofficial project, not affiliated with or endorsed by Square Enix or
-Microsoft. Final Fantasy and Xbox 360 are trademarks of their owners.
+**Early version.** The opening chapter works, with sound, movies, battles and saves. Nobody has
+played further yet.
 
-**Status: early.** The opening chapter has been played on an AYN Thor at 60 FPS, with sound,
-movies, battles and saves. Later chapters are untested.
+An unofficial project, not affiliated with or endorsed by Square Enix or Microsoft. Final Fantasy
+and Xbox 360 are trademarks of their owners.
+
+## What you need
+
+- **An Android device with a Snapdragon chip** and about 17 GB free. The AYN Thor (Snapdragon 8
+  Gen 2) is the only one we have tested, but it is not a requirement. Tell us how yours does.
+- **All three discs** of your own Xbox 360 copy, as `.iso` files. It has to be this release:
+
+  | Disc | Title ID | Media ID |
+  |---|---|---|
+  | 1 | `535107E4` | `602A3E5A` |
+  | 2 | `535107E4` | `40E764B6` |
+  | 3 | `535107E4` | `0FE8E2F9` |
+
+- **For now, a Windows 11 PC** with about 60 GB free, and a USB cable. You need it once, to make
+  the app. After that the game runs on the handheld alone.
 
 ## Install
 
-There is no APK to download: it would contain the game's own code. You build it on a
-Windows PC, one time, and copy it to the handheld.
+**What we are working on:** install the app, choose your three discs, wait while it sets itself
+up, play. No PC. This is not ready, and we do not know yet whether it will work out.
 
-**You need**
+**What works today:** you make the app on a PC, following the **[install
+guide](docs/building.md)**. You copy and paste commands; no programming.
 
-- Images (`.iso`) of all three discs of your own copy. Only one release works: Title ID
-  `535107E4`, Media ID `602A3E5A` (disc 1). The guide shows how to check yours.
-- A 64-bit Windows 11 PC with about 60 GB free, and a USB cable.
-- An AYN Thor with about 17 GB free. Other arm64 devices with a Snapdragon GPU may work but
-  are untested.
-
-**The steps**, each explained in the **[install guide](docs/building.md)**:
-
-1. Install the build tools.
-2. Download this project.
-3. Prepare the recompiler.
-4. Unpack your discs.
-5. Translate the game.
-6. Build, install and copy the game to the handheld.
+Why is there no ready-made app to download? The finished app contains the game's own program,
+which is not ours to share. So everyone makes theirs from their own discs.
 
 ## Playing
 
