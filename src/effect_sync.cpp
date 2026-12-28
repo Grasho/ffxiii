@@ -25,6 +25,10 @@
 // be switched while the game runs.
 REXCVAR_DEFINE_BOOL(ffxiii_effect_sync, true, "Game", "Use the sleeping waits for the effect workers");
 
+// Yielding keeps the core busy at full clock; sleeping sooner saves power and may add latency.
+REXCVAR_DEFINE_UINT32(ffxiii_effect_yield_us, 50, "Game",
+                      "How long an effect worker yields before it sleeps, in microseconds");
+
 REX_EXTERN(__imp__sub_8274AFC0);
 REX_EXTERN(__imp__sub_8274B028);
 
@@ -76,12 +80,13 @@ void Wait(uint8_t* base, uint32_t address, bool want_zero) {
   const auto done = [&] { return (word->load(std::memory_order_acquire) == 0) == want_zero; };
   if (done()) return;
   const auto start = std::chrono::steady_clock::now();
+  const std::chrono::microseconds yield_time(REXCVAR_GET(ffxiii_effect_yield_us));
   for (uint32_t i = 0; !done(); ++i) {
     if (i < 64) {
 #if defined(__aarch64__)
       __asm__ __volatile__("yield");
 #endif
-    } else if (std::chrono::steady_clock::now() - start < std::chrono::microseconds(50)) {
+    } else if (std::chrono::steady_clock::now() - start < yield_time) {
       std::this_thread::yield();
     } else {
 #if defined(__linux__)

@@ -1,0 +1,106 @@
+From 2f9cccc3a1f9f4fbed06b59632366e9ebfd36b19 Mon Sep 17 00:00:00 2001
+From: Grasho <noreply@xiii-droid.invalid>
+Date: Mon, 28 Dec 2026 13:45:42 -0500
+Subject: [PATCH] audio, gpu: optional waits without polling, no wake for
+ finished XMA kicks
+
+gpu_command_wait_no_poll and audio_worker_wait_no_poll: the two host threads
+no longer wake every millisecond to look for user callbacks nobody sends them.
+xma_skip_worker_wake: a kick is decoded on the calling thread, which disables
+the context, so the worker thread has nothing left to find.
+All off by default and switchable while running.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/audio/audio_system.cpp         |  6 +++++-
+ src/audio/xma_decoder.cpp          |  8 +++++++-
+ src/graphics/command_processor.cpp | 16 ++++++++++++----
+ 3 files changed, 24 insertions(+), 6 deletions(-)
+
+diff --git a/src/audio/audio_system.cpp b/src/audio/audio_system.cpp
+index e6b4d34e..2475b485 100644
+--- a/src/audio/audio_system.cpp
++++ b/src/audio/audio_system.cpp
+@@ -31,6 +31,9 @@
+ #include <sys/resource.h>
+ #endif
+ 
++REXCVAR_DEFINE_BOOL(audio_worker_wait_no_poll, false, "Audio",
++                    "The audio worker sleeps until sound is needed instead of waking every "
++                    "millisecond to look for user callbacks");
+ REXCVAR_DEFINE_INT32(
+     audio_maxqframes, 8, "Audio",
+     "Max buffered audio frames (range 4-64). Lower reduces latency but may cause stuttering.");
+@@ -130,7 +133,8 @@ void AudioSystem::WorkerThreadMain() {
+     // These handles signify the number of submitted samples. Once we reach
+     // 64 samples, we wait until our audio backend releases a semaphore
+     // (signaling a sample has finished playing)
+-    auto result = rex::thread::WaitAny(wait_handles_, rex::countof(wait_handles_), true,
++    auto result = rex::thread::WaitAny(wait_handles_, rex::countof(wait_handles_),
++                                       !REXCVAR_GET(audio_worker_wait_no_poll),
+                                        std::chrono::milliseconds(500));
+     if (result.first == rex::thread::WaitResult::kFailed) {
+       REXAPU_WARN("AudioWorker: WaitAny failed");
+diff --git a/src/audio/xma_decoder.cpp b/src/audio/xma_decoder.cpp
+index 7263a2e3..fdf66a2e 100644
+--- a/src/audio/xma_decoder.cpp
++++ b/src/audio/xma_decoder.cpp
+@@ -30,6 +30,9 @@ extern "C" {
+ #include "libavutil/log.h"
+ }  // extern "C"
+ 
++REXCVAR_DEFINE_BOOL(xma_skip_worker_wake, false, "Audio",
++                    "Do not wake the XMA decoder thread after a kick that was already decoded on "
++                    "the calling thread");
+ REXCVAR_DEFINE_BOOL(ffmpeg_verbose, false, "Audio", "Verbose FFmpeg output (debug and above)");
+ 
+ // As with normal Microsoft, there are like twelve different ways to access
+@@ -315,7 +318,10 @@ void XmaDecoder::WriteRegister(uint32_t addr, uint32_t value) {
+         }
+       }
+     }
+-    work_event_->Set();
++    // Work() disables the context, so the worker would search all of them and find nothing.
++    if (!REXCVAR_GET(xma_skip_worker_wake)) {
++      work_event_->Set();
++    }
+   } else if (r >= XmaRegister::Context0Lock && r <= XmaRegister::Context9Lock) {
+     // Context lock command.
+     // This requests a lock by flagging the context.
+diff --git a/src/graphics/command_processor.cpp b/src/graphics/command_processor.cpp
+index ae3fbf81..ca271260 100644
+--- a/src/graphics/command_processor.cpp
++++ b/src/graphics/command_processor.cpp
+@@ -61,6 +61,9 @@ REXCVAR_DEFINE_UINT32(gpu_wait_reg_mem_sleep_us, 0, "GPU",
+ REXCVAR_DEFINE_BOOL(gpu_command_wait_untimed, true, "GPU",
+                     "The GPU command thread waits for new commands without a timeout (no "
+                     "clock reads; woken by write pointer updates, CallInThread, Shutdown).");
++REXCVAR_DEFINE_BOOL(gpu_command_wait_no_poll, false, "GPU",
++                    "The GPU command thread sleeps until new commands arrive (at most 100 ms) "
++                    "instead of waking every millisecond to look for user callbacks");
+ REXCVAR_DEFINE_UINT32(gpu_command_wait_spin_count, 0, "GPU",
+                       "How many times the GPU command thread yields while waiting for new "
+                       "commands before it blocks on the write pointer event (Xenia: 501).");
+@@ -261,10 +264,15 @@ void CommandProcessor::WorkerThreadMain() {
+           // Shutdown, so an untimed wait is enough.
+           const int wait_time_ms = 5;
+           if (auto observer = rex_gpu_timeline_observer) observer(1, 0);
+-          rex::thread::Wait(write_ptr_index_event_.get(), true,
+-                            REXCVAR_GET(gpu_command_wait_untimed)
+-                                ? std::chrono::milliseconds::max()
+-                                : std::chrono::milliseconds(wait_time_ms));
++          if (REXCVAR_GET(gpu_command_wait_no_poll)) {
++            // Nothing queues user callbacks to this thread. The 100 ms cap is a safety net.
++            rex::thread::Wait(write_ptr_index_event_.get(), false, std::chrono::milliseconds(100));
++          } else {
++            rex::thread::Wait(write_ptr_index_event_.get(), true,
++                              REXCVAR_GET(gpu_command_wait_untimed)
++                                  ? std::chrono::milliseconds::max()
++                                  : std::chrono::milliseconds(wait_time_ms));
++          }
+           if (auto observer = rex_gpu_timeline_observer) observer(2, 0);
+         }
+ 
+-- 
+2.56.1.windows.2
+
