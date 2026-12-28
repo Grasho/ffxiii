@@ -1,5 +1,5 @@
-// 60 frames a second (ffxiii_fps=60). The default, 30, is the game's own rate and leaves every
-// function here as it was.
+// 60 frames a second (ffxiii_fps=60, which the app sets unless 30 is chosen). At 30, the game's own
+// rate, every function here behaves as it was.
 //
 // The game paces itself. Its main loop (sub_827287C0) writes the frame rate it wants, always 29.97,
 // into its frame pacer, and sub_827256D0 turns that into vertical blanks per frame:

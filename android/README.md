@@ -2,7 +2,6 @@
 
 Adapted from the `android/` folder of ff13-lr-recomp (GPL-3.0), which in turn adapts
 Lost Odyssey Recomp. arm64-v8a only, minSdk 26, target 35, NDK 28.2.13676358, JDK 17.
-**Not yet built: the Android SDK and NDK were not available when it was written.**
 
 Build instructions: `docs/building.md`.
 

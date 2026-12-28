@@ -153,10 +153,12 @@ Set these before running the tools, for example `set ANDROID_HOME=D:\android-sdk
 |---|---|
 | `XIII_LLVM` | `C:\dev\llvm` |
 | `XIII_JDK` (`tools\*.cmd`) and `JAVA_HOME` (`build_android.py`) | `C:\dev\jdk17` |
-| `ANDROID_HOME` | `C:\dev\android-sdk` (`setup_android.ps1` always uses this one) |
+| `ANDROID_HOME` | `C:\dev\android-sdk` |
 | `REXGLUE_SDK_SOURCE` | `C:\dev\rexglue-sdk` |
 | `REXGLUE_PREFIX` | `C:\dev\rexglue` |
 | `REXGLUE_ANDROID_PREFIX` | `C:\dev\rexglue-android` |
+
+`setup_android.ps1` does not read them: it always uses `C:\dev\jdk17` and `C:\dev\android-sdk`.
 
 ## Step by step instead of `build_and_install.cmd`
 
