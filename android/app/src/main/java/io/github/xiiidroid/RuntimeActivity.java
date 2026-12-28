@@ -85,6 +85,9 @@ public final class RuntimeActivity extends SDLActivity {
         // 5.3 ms each. With the default 8 the sound broke up after battles and saves; the longest
         // stall measured emptied 24.
         nativeSetenv("REX_AUDIO_MAXQFRAMES", "36");
+        // Plain multiplies in shaders instead of the console's 0 * anything = 0: 12% less GPU time in
+        // ff13-lr-recomp on this device, and fnxf_xiii runs this game without it.
+        nativeSetenv("REX_VULKAN_SHADER_XENOS_MULTIPLY", "false");
         // The game draws below the screen's resolution: smooth its edges, then scale up sharply.
         nativeSetenv("REX_SWAP_POST_EFFECT", "fxaa");
         nativeSetenv("REX_PRESENT_EFFECT", "fsr");
