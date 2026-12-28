@@ -1,0 +1,26 @@
+From 19becd92bf98c9ab511fc39ad476505bf6b3829d Mon Sep 17 00:00:00 2001
+From: xiii-droid <xiii-droid@localhost>
+Date: Mon, 28 Dec 2026 11:25:36 -0500
+Subject: [PATCH 133/133] ui: build the FidelityFX spatial effects (CAS, FSR 1)
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/ui/CMakeLists.txt | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/src/ui/CMakeLists.txt b/src/ui/CMakeLists.txt
+index df156883..1f0eb780 100644
+--- a/src/ui/CMakeLists.txt
++++ b/src/ui/CMakeLists.txt
+@@ -122,6 +122,8 @@ target_link_libraries(rexui PUBLIC
+     SDL3::SDL3
+ )
+ target_link_libraries(rexui PRIVATE utf8cpp)
++# CAS and FSR 1.0 (present_effect) are shaders in this tree and need no FidelityFX SDK.
++target_compile_definitions(rexui PRIVATE REX_HAS_FIDELITYFX_SPATIAL=1)
+ 
+ if(REXGLUE_FIDELITYFX_SOURCE_DIR AND EXISTS "${REXGLUE_FIDELITYFX_SOURCE_DIR}/sdk/include")
+     target_include_directories(rexui PRIVATE
+-- 
+2.56.1.windows.2
+

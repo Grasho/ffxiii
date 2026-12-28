@@ -1,11 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">XIII Droid</string>
+    <string name="title">XIII</string>
+    <string name="subtitle">DROID</string>
     <string name="unofficial">Unofficial project, not affiliated with Square Enix or Microsoft. You need your own copy of the game.</string>
-    <string name="game_ok">Game data found.</string>
-    <string name="start">Start game</string>
-    <string name="driver_title">GPU driver</string>
-    <string name="driver_turnip">Bundled Turnip (recommended on Adreno)</string>
+    <string name="game_ok">Game data found</string>
+    <string name="start">PRESS START</string>
+    <string name="options">Options</string>
+    <string name="back">Done</string>
+    <string name="picture_title">Start screen picture</string>
+    <string name="picture_choose">Choose your own picture</string>
+    <string name="picture_reset">Use the original scene</string>
+    <string name="picture_side">Buttons on the right</string>
+    <string name="picture_failed">That picture could not be opened.</string>
+    <string name="driver_title">Graphics driver</string>
+    <string name="driver_turnip">Bundled Turnip (recommended)</string>
     <string name="driver_system">System driver</string>
-    <string name="folders">Game folder: %1$s\nLogs: %2$s</string>
+    <string name="folders_title">Folders</string>
+    <string name="folders">Game: %1$s\nLogs: %2$s</string>
 </resources>

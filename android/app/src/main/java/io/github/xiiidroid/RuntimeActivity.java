@@ -77,10 +77,17 @@ public final class RuntimeActivity extends SDLActivity {
         nativeSetenv("REX_VULKAN_ALLOW_PRESENT_MODE_MAILBOX", "false");
         nativeSetenv("REX_VULKAN_ALLOW_PRESENT_MODE_IMMEDIATE", "false");
         nativeSetenv("REX_VULKAN_ALLOW_PRESENT_MODE_FIFO_RELAXED", "false");
-        nativeSetenv("REX_PRESENT_MAX_HEIGHT", "720");
+        // Enough for the screen. At 720 the display stretched the picture and FSR had nothing to scale.
+        nativeSetenv("REX_PRESENT_MAX_HEIGHT", "1080");
         // Copying the results of memexport draws back for the CPU froze the game for 3.5 s where the
         // party jumps across to the next area: 290 draws in one frame, each declaring 32 MB.
         nativeSetenv("REX_READBACK_MEMEXPORT", "false");
+        // 5.3 ms each. With the default 8 the sound broke up after battles and saves; the longest
+        // stall measured emptied 24.
+        nativeSetenv("REX_AUDIO_MAXQFRAMES", "36");
+        // The game draws below the screen's resolution: smooth its edges, then scale up sharply.
+        nativeSetenv("REX_SWAP_POST_EFFECT", "fxaa");
+        nativeSetenv("REX_PRESENT_EFFECT", "fsr");
         // ff13-lr-recomp also turns off page-state clearing and occlusion queries for speed. Not
         // needed here, so both stay at their defaults.
         // Battery: keep the game's own texture filtering, not the runtime's forced 4x anisotropic.

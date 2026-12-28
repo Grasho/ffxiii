@@ -1,0 +1,121 @@
+From 834e38f3cd5abefac0bfc5951ef9d47cdf4e77c4 Mon Sep 17 00:00:00 2001
+From: xiii-droid <xiii-droid@localhost>
+Date: Mon, 28 Dec 2026 11:25:36 -0500
+Subject: [PATCH 131/133] audio: Android audio priority for the sound worker
+ and the XMA decoder
+
+Also log callbacks over 15 ms, with the time they really ran.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/audio/audio_system.cpp | 34 ++++++++++++++++++++++++++++++++++
+ src/audio/xma_decoder.cpp  | 11 +++++++++++
+ 2 files changed, 45 insertions(+)
+
+diff --git a/src/audio/audio_system.cpp b/src/audio/audio_system.cpp
+index 7a711a88..e6b4d34e 100644
+--- a/src/audio/audio_system.cpp
++++ b/src/audio/audio_system.cpp
+@@ -9,6 +9,9 @@
+  * @modified    Tom Clay, 2026 - Adapted for ReXGlue runtime
+  */
+ 
++#include <chrono>
++#include <ctime>
++
+ #include <rex/assert.h>
+ #include <rex/audio/audio_driver.h>
+ #include <rex/audio/audio_system.h>
+@@ -24,6 +27,10 @@
+ #include <rex/thread.h>
+ #include <rex/cvar.h>
+ 
++#if REX_PLATFORM_ANDROID
++#include <sys/resource.h>
++#endif
++
+ REXCVAR_DEFINE_INT32(
+     audio_maxqframes, 8, "Audio",
+     "Max buffered audio frames (range 4-64). Lower reduces latency but may cause stuttering.");
+@@ -44,6 +51,16 @@ namespace rex::audio {
+ 
+ namespace {
+ constexpr std::chrono::milliseconds kWorkerShutdownTimeout{500};
++
++int64_t ThreadCpuMicroseconds() {
++#if REX_PLATFORM_ANDROID || REX_PLATFORM_LINUX
++  timespec now{};
++  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now);
++  return int64_t(now.tv_sec) * 1000000 + now.tv_nsec / 1000;
++#else
++  return 0;
++#endif
++}
+ }  // namespace
+ 
+ AudioSystem::AudioSystem(runtime::FunctionDispatcher* function_dispatcher)
+@@ -97,6 +114,13 @@ X_STATUS AudioSystem::Setup(system::KernelState* kernel_state) {
+ }
+ 
+ void AudioSystem::WorkerThreadMain() {
++#if REX_PLATFORM_ANDROID
++  // The priority Android gives its own audio threads: busy scenes kept this one waiting for a
++  // core for 20 ms and more, and a frame of sound lasts 5.3 ms.
++  if (setpriority(PRIO_PROCESS, 0, -16)) {
++    REXAPU_WARN("Audio Worker: no audio priority");
++  }
++#endif
+   // Initialize driver and ringbuffer.
+   Initialize();
+ 
+@@ -146,8 +170,18 @@ void AudioSystem::WorkerThreadMain() {
+         }
+         SCOPE_profile_cpu_i("apu", "rex::audio::AudioSystem->client_callback");
+         uint64_t args[] = {client_callback_arg};
++        const auto callback_start = std::chrono::steady_clock::now();
++        const int64_t cpu_start = ThreadCpuMicroseconds();
+         function_dispatcher_->Execute(worker_thread_->thread_state(), client_callback, args,
+                                       rex::countof(args));
++        const auto callback_us = std::chrono::duration_cast<std::chrono::microseconds>(
++                                     std::chrono::steady_clock::now() - callback_start)
++                                     .count();
++        // A frame lasts 5.3 ms. Little CPU time in a long one means that it waited.
++        if (callback_us > 15000) {
++          REXAPU_INFO("audio callback took {:.1f} ms, {:.1f} ms of it running",
++                      callback_us / 1000.0, (ThreadCpuMicroseconds() - cpu_start) / 1000.0);
++        }
+         if (diag_pump_count < 10) {
+           REXAPU_DEBUG("AudioWorker: callback returned for client {}", index);
+         }
+diff --git a/src/audio/xma_decoder.cpp b/src/audio/xma_decoder.cpp
+index a0a178df..7263a2e3 100644
+--- a/src/audio/xma_decoder.cpp
++++ b/src/audio/xma_decoder.cpp
+@@ -22,6 +22,10 @@
+ #include <rex/system/thread_state.h>
+ #include <rex/system/xthread.h>
+ 
++#if REX_PLATFORM_ANDROID
++#include <sys/resource.h>
++#endif
++
+ extern "C" {
+ #include "libavutil/log.h"
+ }  // extern "C"
+@@ -138,6 +142,13 @@ X_STATUS XmaDecoder::Setup(system::KernelState* kernel_state) {
+ }
+ 
+ void XmaDecoder::WorkerThreadMain() {
++#if REX_PLATFORM_ANDROID
++  // The priority Android gives its own audio threads: busy scenes kept this one waiting for a
++  // core for 20 ms and more, and a frame of sound lasts 5.3 ms.
++  if (setpriority(PRIO_PROCESS, 0, -16)) {
++    REXAPU_WARN("XMA Decoder: no audio priority");
++  }
++#endif
+   while (worker_running_) {
+     // Okay, let's loop through XMA contexts to find ones we need to decode!
+     bool did_work = false;
+-- 
+2.56.1.windows.2
+

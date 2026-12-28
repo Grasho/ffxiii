@@ -1,0 +1,147 @@
+From 9a787272c3c9ee48b38457366815026ed5439e67 Mon Sep 17 00:00:00 2001
+From: xiii-droid <xiii-droid@localhost>
+Date: Mon, 28 Dec 2026 11:25:36 -0500
+Subject: [PATCH 132/133] audio: log the playback reserve and gaps, and record
+ on request
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ include/rex/audio/sdl/sdl_audio_driver.h | 12 +++++
+ src/audio/sdl/sdl_audio_driver.cpp       | 57 ++++++++++++++++++++++++
+ 2 files changed, 69 insertions(+)
+
+diff --git a/include/rex/audio/sdl/sdl_audio_driver.h b/include/rex/audio/sdl/sdl_audio_driver.h
+index f8949cae..aae8f35c 100644
+--- a/include/rex/audio/sdl/sdl_audio_driver.h
++++ b/include/rex/audio/sdl/sdl_audio_driver.h
+@@ -34,6 +34,8 @@ class SDLAudioDriver : public AudioDriver {
+  protected:
+   static void SDLCallback(void* userdata, SDL_AudioStream* stream, int additional_amount,
+                           int total_amount);
++  void CountReserve();
++  void Record(const float* data, int sample_count);
+ 
+   rex::thread::Semaphore* semaphore_ = nullptr;
+ 
+@@ -49,6 +51,16 @@ class SDLAudioDriver : public AudioDriver {
+   std::queue<float*> frames_queued_ = {};
+   std::stack<float*> frames_unused_ = {};
+   std::mutex frames_mutex_ = {};
++
++  // How close the queue came to running dry, logged once a second. Under frames_mutex_.
++  bool started_ = false;
++  uint32_t reserve_low_ = UINT32_MAX;
++  uint32_t reserve_gaps_ = 0;
++  uint32_t reserve_frames_ = 0;
++
++  // audio_record_path. Only used by the playback callback.
++  std::FILE* record_file_ = nullptr;
++  bool record_tried_ = false;
+ };
+ 
+ }  // namespace rex::audio::sdl
+diff --git a/src/audio/sdl/sdl_audio_driver.cpp b/src/audio/sdl/sdl_audio_driver.cpp
+index 4d5397a9..f9c311ee 100644
+--- a/src/audio/sdl/sdl_audio_driver.cpp
++++ b/src/audio/sdl/sdl_audio_driver.cpp
+@@ -25,6 +25,9 @@
+ #include <SDL3/SDL.h>
+ 
+ REXCVAR_DEFINE_BOOL(audio_mute, false, "Audio", "Mute audio output");
++REXCVAR_DEFINE_STRING(audio_record_path, "", "Audio",
++                      "Troubleshooting: write everything played to this file, as 48 kHz 16-bit "
++                      "samples without a header");
+ 
+ namespace rex::audio::sdl {
+ 
+@@ -153,6 +156,10 @@ void SDLAudioDriver::Shutdown() {
+     SDL_QuitSubSystem(SDL_INIT_AUDIO);
+     sdl_initialized_ = false;
+   }
++  if (record_file_) {
++    std::fclose(record_file_);
++    record_file_ = nullptr;
++  }
+   std::unique_lock<std::mutex> guard(frames_mutex_);
+   while (!frames_unused_.empty()) {
+     delete[] frames_unused_.top();
+@@ -164,6 +171,53 @@ void SDLAudioDriver::Shutdown() {
+   }
+ }
+ 
++// Called with frames_mutex_ held, before each frame is taken. An empty queue is heard as a gap.
++void SDLAudioDriver::CountReserve() {
++  const auto queued = static_cast<uint32_t>(frames_queued_.size());
++  if (queued) {
++    started_ = true;
++  }
++  if (!started_) {
++    return;
++  }
++  reserve_low_ = std::min(reserve_low_, queued);
++  reserve_gaps_ += queued == 0;
++  if (++reserve_frames_ < frame_frequency_ / channel_samples_) {
++    return;
++  }
++  if (reserve_gaps_) {
++    REXAPU_WARN("audio gaps: {} of {} frames silent in the last second", reserve_gaps_,
++                reserve_frames_);
++  } else {
++    REXAPU_INFO("audio reserve: lowest {} frames in the last second", reserve_low_);
++  }
++  reserve_frames_ = reserve_gaps_ = 0;
++  reserve_low_ = UINT32_MAX;
++}
++
++void SDLAudioDriver::Record(const float* data, int sample_count) {
++  if (!record_tried_) {
++    record_tried_ = true;
++    const std::string path = REXCVAR_GET(audio_record_path);
++    if (path.empty()) {
++      return;
++    }
++    record_file_ = std::fopen(path.c_str(), "wb");
++    if (record_file_) {
++      std::setvbuf(record_file_, nullptr, _IOFBF, 256 * 1024);
++    }
++    REXAPU_WARN("audio recording {}: {} channels to {}", record_file_ ? "started" : "failed",
++                static_cast<int>(sdl_device_channels_), path);
++  }
++  if (!record_file_) {
++    return;
++  }
++  for (int i = 0; i < sample_count; ++i) {
++    const auto sample = static_cast<int16_t>(std::clamp(data[i], -1.0f, 1.0f) * 32767.0f);
++    std::fwrite(&sample, sizeof(sample), 1, record_file_);
++  }
++}
++
+ void SDLAudioDriver::SDLCallback(void* userdata, SDL_AudioStream* stream, int additional_amount,
+                                  [[maybe_unused]] int total_amount) {
+   SCOPE_profile_cpu_f("apu");
+@@ -187,12 +241,14 @@ void SDLAudioDriver::SDLCallback(void* userdata, SDL_AudioStream* stream, int ad
+   while (additional_amount > 0) {
+     static uint32_t sdl_callback_count = 0;
+     std::unique_lock<std::mutex> guard(driver->frames_mutex_);
++    driver->CountReserve();
+     if (driver->frames_queued_.empty()) {
+       if (sdl_callback_count < 10) {
+         REXAPU_DEBUG("SDLCallback: no frames queued (silence)");
+         sdl_callback_count++;
+       }
+       std::memset(data, 0, len);
++      driver->Record(data, sample_count);
+       if (!SDL_PutAudioStreamData(stream, data, len)) {
+         REXAPU_ERROR("SDL_PutAudioStreamData() failed while filling silence: {}", SDL_GetError());
+         break;
+@@ -218,6 +274,7 @@ void SDLAudioDriver::SDLCallback(void* userdata, SDL_AudioStream* stream, int ad
+             break;
+         }
+       }
++      driver->Record(data, sample_count);
+       if (!SDL_PutAudioStreamData(stream, data, len)) {
+         REXAPU_ERROR("SDL_PutAudioStreamData() failed: {}", SDL_GetError());
+         driver->frames_unused_.push(buffer);
+-- 
+2.56.1.windows.2
+

@@ -4,8 +4,9 @@ An unofficial project to recompile the Xbox 360 release of the original Final
 Fantasy XIII into a native arm64 Android app, built by you from your own discs.
 The target device is the AYN Thor Pro/Max.
 
-**Status: early development. Nothing has run on a device yet.** There is no
-playable build, and there is nothing to download and install.
+**Status: early development.** The opening chapter plays on an AYN Thor at a mostly
+steady 30 FPS, with sound and saves. There is nothing to download and install: you
+build it yourself.
 
 This project is not affiliated with or endorsed by Square Enix or Microsoft.
 Final Fantasy and Xbox 360 are trademarks of their owners.
@@ -34,7 +35,8 @@ Before pushing, run the check (or install it as a pre-push hook):
 
 ## Known problems
 
-None known at the moment. Only the opening chapter has been played so far, so expect some.
+- Short frame drops, mostly when an area loads or a battle starts or ends.
+- Only the opening chapter has been played so far, so expect more.
 
 ## Licence
 

@@ -1,0 +1,26 @@
+"""Serves this folder and saves what its pages draw: python -I tools/art/serve.py OUTPUT_FOLDER
+
+Then open http://127.0.0.1:8713/wanderer.html?type=image/webp&save=start_scene.webp in a browser.
+"""
+import http.server
+import re
+import sys
+from pathlib import Path
+
+OUTPUT = Path(sys.argv[1]).resolve()
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args):
+        super().__init__(*args, directory=str(Path(__file__).resolve().parent))
+
+    def do_POST(self):
+        name = re.fullmatch(r"/save/([\w-]+\.(?:png|webp))", self.path)
+        if not name:
+            return self.send_error(404)
+        (OUTPUT / name[1]).write_bytes(self.rfile.read(int(self.headers["Content-Length"])))
+        self.send_response(204)
+        self.end_headers()
+
+
+http.server.ThreadingHTTPServer(("127.0.0.1", 8713), Handler).serve_forever()

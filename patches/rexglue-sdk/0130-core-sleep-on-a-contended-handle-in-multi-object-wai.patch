@@ -1,0 +1,60 @@
+From 0fdf6dffa03e4bc7234c8f8047c0f681b5b29171 Mon Sep 17 00:00:00 2001
+From: xiii-droid <xiii-droid@localhost>
+Date: Mon, 28 Dec 2026 11:25:36 -0500
+Subject: [PATCH 130/133] core: sleep on a contended handle in multi-object
+ waits on Android
+
+A wait that found a handle's lock taken yielded in a loop. The holder is usually the thread
+signaling it, so a waiting thread with the higher priority kept it off the core for tens of
+milliseconds.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/core/threading_posix.cpp | 10 ++++++++++
+ 1 file changed, 10 insertions(+)
+
+diff --git a/src/core/threading_posix.cpp b/src/core/threading_posix.cpp
+index 45c269ee..3d724672 100644
+--- a/src/core/threading_posix.cpp
++++ b/src/core/threading_posix.cpp
+@@ -431,6 +431,7 @@ class PosixConditionBase {
+       size_t first_signaled = std::numeric_limits<size_t>::max();
+       bool condition_met = false;
+       bool all_locked = true;
++      size_t contended = 0;
+ 
+       std::vector<std::unique_lock<std::mutex>> locks;
+       locks.reserve(handles.size());
+@@ -446,12 +447,14 @@ class PosixConditionBase {
+           locks.emplace_back(handles[i]->mutex_, std::adopt_lock);
+         } else {
+           all_locked = false;
++          contended = i;
+           break;
+         }
+ #else
+         locks.emplace_back(handles[i]->mutex_, std::try_to_lock);
+         if (!locks.back().owns_lock()) {
+           all_locked = false;
++          contended = i;
+           break;
+         }
+ #endif
+@@ -459,7 +462,14 @@ class PosixConditionBase {
+ 
+       if (!all_locked) {
+         locks.clear();
++#if REX_PLATFORM_ANDROID
++        // Sleep until the holder lets go. It is usually the thread signaling this wait, and
++        // yielding in a loop kept it off the core for tens of milliseconds when this thread has
++        // the higher priority (the sound worker). No other lock is held here.
++        std::lock_guard<std::mutex> until_released(handles[contended]->mutex_);
++#else
+         std::this_thread::yield();
++#endif
+         continue;
+       }
+ 
+-- 
+2.56.1.windows.2
+

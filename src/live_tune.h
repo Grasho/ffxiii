@@ -7,6 +7,8 @@
 
 #if defined(__ANDROID__)
 
+#include <dlfcn.h>
+
 #include <chrono>
 #include <fstream>
 #include <sstream>
@@ -46,6 +48,12 @@ inline void StartLiveTuning() {
         bool ok = true;
         if (name == "vmx_dot_console_rounding") {  // not a cvar: it is read on every dot product
           rex::ppc::vmx_dot_console_rounding = value != "false";
+#if defined(__ANDROID__)
+        } else if (name == "swap_post_effect") {  // the cvar is only read at the start
+          void* gpu = dlopen("librexgpu-xenos.so", RTLD_NOW | RTLD_NOLOAD);
+          auto set = gpu ? reinterpret_cast<int32_t (*)(int32_t)>(dlsym(gpu, "lr_set_post_effect")) : nullptr;
+          ok = set && set(value == "fxaa_extreme" ? 2 : value == "fxaa" ? 1 : 0);
+#endif
 #if defined(XIII_TRACE)
         } else if (name == "trace_dump") {  // a new value writes the trace
           if (value != dumped) DumpTrace();
