@@ -17,11 +17,11 @@ if(ANDROID)
     # The baseline for both supported devices (Snapdragon 8 Gen 2); empty keeps the SDK's ARMv8.0.
     set(XIII_ANDROID_MARCH "armv8.2-a+lse+rcpc+dotprod+fp16" CACHE STRING "-march for Android")
     # SDLActivity loads libmain.so and calls its SDL_main.
-    add_library(ffxiii SHARED src/main.cpp src/boot_fixes.cpp src/effect_sync.cpp src/frame_rate.cpp src/job_system.cpp src/trace.cpp)
+    add_library(ffxiii SHARED src/main.cpp src/boot_fixes.cpp src/effect_sync.cpp src/frame_rate.cpp src/game_locks.cpp src/job_system.cpp src/thread_cores.cpp src/trace.cpp)
     set_target_properties(ffxiii PROPERTIES OUTPUT_NAME main PREFIX "lib")
     target_link_options(ffxiii PRIVATE -Wl,-z,max-page-size=16384 -Wl,-Bsymbolic-functions)
 else()
-    add_executable(ffxiii WIN32 src/main.cpp src/boot_fixes.cpp src/effect_sync.cpp src/frame_rate.cpp src/job_system.cpp)
+    add_executable(ffxiii WIN32 src/main.cpp src/boot_fixes.cpp src/effect_sync.cpp src/frame_rate.cpp src/game_locks.cpp src/job_system.cpp src/thread_cores.cpp)
 endif()
 
 rexglue_setup_target(ffxiii GPU_PLUGINS xenos)

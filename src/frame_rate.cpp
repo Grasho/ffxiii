@@ -26,6 +26,8 @@
 #include <rex/hook.h>
 #include <rex/logging.h>
 
+#include "thread_cores.h"
+
 REXCVAR_DEFINE_INT32(ffxiii_fps, 30, "Game", "Frame rate: 30 (the game's own) or 60")
     .range(30, 60);
 REXCVAR_DEFINE_INT32(ffxiii_fps_load_budget_us, 3000, "Game",
@@ -107,6 +109,7 @@ REX_HOOK_RAW(sub_827256D0) {
 // game divides by. A frame always lasts at least one blank.
 REX_HOOK_RAW(sub_82725970) {
   const uint32_t out = ctx.r3.u32, pacer = ctx.r4.u32;
+  xiii::NoteMainThread();
   __imp__sub_82725970(ctx, base);
 
   const float refresh = LoadFloat(base, pacer + 0);

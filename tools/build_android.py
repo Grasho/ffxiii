@@ -72,7 +72,10 @@ def build_sdk():
     need(SDK_SOURCE / "CMakeLists.txt", "patched ReXGlue SDK source (REXGLUE_SDK_SOURCE)")
     # Options from SDK patch 0005 (scripts/configure_android.sh).
     configure(SDK_SOURCE, SDK_BUILD, "-DREXGLUE_USE_VULKAN=ON", "-DREXGLUE_ENABLE_TRACY=OFF",
-              "-DREXGLUE_BUILD_TESTS=OFF", f"-DCMAKE_INSTALL_PREFIX={PREFIX.as_posix()}")
+              "-DREXGLUE_BUILD_TESTS=OFF", f"-DCMAKE_INSTALL_PREFIX={PREFIX.as_posix()}",
+              # As the game code (CMakeLists.txt): inline atomics instead of calls that test the CPU.
+              *(f"-DCMAKE_{c}_FLAGS=-march=armv8.2-a+lse+rcpc+dotprod+fp16 -mtune=cortex-a715"
+                for c in ("C", "CXX")))
     run(tool("cmake"), "--build", SDK_BUILD, "--target", "install")
 
 

@@ -9,6 +9,7 @@
 #include <rex/rex_app.h>
 
 #include "live_tune.h"
+#include "thread_cores.h"
 
 class FfxiiiApp : public rex::ReXApp {
  public:
@@ -29,6 +30,7 @@ class FfxiiiApp : public rex::ReXApp {
   void OnPostSetup() override {
 #if defined(__ANDROID__)
     xiii::StartLiveTuning();
+    xiii::StartCoreKeeper();
 #endif
     if (auto* input = static_cast<rex::input::InputSystem*>(runtime()->input_system())) {
       input->SetDeviceAssignment(std::make_unique<rex::input::SharedAssignment>());

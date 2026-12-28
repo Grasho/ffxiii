@@ -1,0 +1,67 @@
+From 317b67c3bb83fbe2fecc10f0cd46c37b6004d8bc Mon Sep 17 00:00:00 2001
+From: xiii-droid <xiii-droid@localhost>
+Date: Mon, 28 Dec 2026 11:56:02 -0500
+Subject: [PATCH] vulkan: vulkan_shader_xenos_multiply_pixel, plain multiplies
+ in pixel shaders only
+
+---
+ src/graphics/pipeline/shader/spirv_translator_alu.cpp | 6 +++++-
+ src/graphics/vulkan/pipeline_cache.cpp                | 6 +++++-
+ 2 files changed, 10 insertions(+), 2 deletions(-)
+
+diff --git a/src/graphics/pipeline/shader/spirv_translator_alu.cpp b/src/graphics/pipeline/shader/spirv_translator_alu.cpp
+index 53a94301..991cb21f 100644
+--- a/src/graphics/pipeline/shader/spirv_translator_alu.cpp
++++ b/src/graphics/pipeline/shader/spirv_translator_alu.cpp
+@@ -31,12 +31,16 @@ REXCVAR_DEFINE_BOOL(vulkan_shader_xenos_multiply_vertex, true, "GPU/Vulkan",
+                     "with host rules (for finite operands only the sign of a zero product may "
+                     "differ, so positions computed by different shaders still match; Xendroid+ "
+                     "measured a third of the main-pass vertex shader instructions saved).");
++REXCVAR_DEFINE_BOOL(vulkan_shader_xenos_multiply_pixel, true, "GPU/Vulkan",
++                    "vulkan_shader_xenos_multiply for pixel shaders. Off: pixel shaders multiply with "
++                    "host rules, vertex shaders (and so the shapes and shadow casters) stay exact.");
+ 
+ namespace rex::graphics {
+ 
+ bool SpirvShaderTranslator::XenosMultiplyEmulated() const {
+   return REXCVAR_GET(vulkan_shader_xenos_multiply) &&
+-         (!is_vertex_shader() || REXCVAR_GET(vulkan_shader_xenos_multiply_vertex));
++         (is_vertex_shader() ? REXCVAR_GET(vulkan_shader_xenos_multiply_vertex)
++                             : REXCVAR_GET(vulkan_shader_xenos_multiply_pixel));
+ }
+ 
+ spv::Id SpirvShaderTranslator::ClampInfinityIfHostMultiply(spv::Id value) {
+diff --git a/src/graphics/vulkan/pipeline_cache.cpp b/src/graphics/vulkan/pipeline_cache.cpp
+index ab6fd24d..38669d6a 100644
+--- a/src/graphics/vulkan/pipeline_cache.cpp
++++ b/src/graphics/vulkan/pipeline_cache.cpp
+@@ -68,6 +68,7 @@ REXCVAR_DECLARE(std::string, vulkan_fragment_shading_rate);
+ REXCVAR_DECLARE(bool, spirv_texture_sign_branch);
+ REXCVAR_DECLARE(bool, vulkan_shader_xenos_multiply);
+ REXCVAR_DECLARE(bool, vulkan_shader_xenos_multiply_vertex);
++REXCVAR_DECLARE(bool, vulkan_shader_xenos_multiply_pixel);
+ REXCVAR_DECLARE(bool, vulkan_texture_fetch_implicit_lod);
+ REXCVAR_DECLARE(bool, vulkan_shared_memory_texel_buffer);
+ REXCVAR_DECLARE(bool, spirv_structured_forward_jumps);
+@@ -4091,7 +4092,9 @@ uint64_t FragmentLibraryKeyHash(uint64_t pixel_shader_hash, uint64_t pixel_shade
+   key.pixel_shader_variant = pixel_shader_variant;
+   key.translation_switches =
+       uint32_t(REXCVAR_GET(spirv_texture_sign_branch)) |
+-      (uint32_t(REXCVAR_GET(vulkan_shader_xenos_multiply)) << 1) |
++      (uint32_t(REXCVAR_GET(vulkan_shader_xenos_multiply) &&
++                REXCVAR_GET(vulkan_shader_xenos_multiply_pixel))
++       << 1) |
+       (uint32_t(REXCVAR_GET(vulkan_texture_fetch_implicit_lod)) << 2) |
+       (uint32_t(SpirvShaderTranslator::IsTextureSignSpecializationEnabled()) << 3) |
+       (uint32_t(REXCVAR_GET(spirv_structured_forward_jumps)) << 4);
+@@ -5486,6 +5489,7 @@ void VulkanPipelineCache::PrecompileThread() {
+                                  << 12) |
+                                 (uint32_t(REXCVAR_GET(vulkan_shader_xenos_multiply)) << 9) |
+                                 (uint32_t(REXCVAR_GET(vulkan_shader_xenos_multiply_vertex)) << 10) |
++                                (uint32_t(!REXCVAR_GET(vulkan_shader_xenos_multiply_pixel)) << 15) |
+                                 (uint32_t(REXCVAR_GET(vulkan_texture_fetch_implicit_lod)) << 11) |
+                                 (uint32_t(REXCVAR_GET(vulkan_shared_memory_texel_buffer)) << 13) |
+                                 (uint32_t(REXCVAR_GET(spirv_structured_forward_jumps)) << 14);
+-- 
+2.56.1.windows.2
+
