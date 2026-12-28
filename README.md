@@ -47,6 +47,7 @@ Windows PC, one time, and copy it to the handheld.
 
 ## Known problems
 
+- Some moving props can flicker, seen on a rope and banners near a save point.
 - Short frame drops, mostly when an area loads or a battle starts or ends.
 - The prerendered movies run at 30 FPS and look softer than play: that is how they are on the
   disc (1024x576).
