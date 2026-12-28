@@ -10,7 +10,7 @@
 #include <rex/cvar.h>
 #include <rex/hook.h>
 
-REXCVAR_DEFINE_UINT32(ffxiii_gpu_wait_sleep_us, 0, "Game",
+REXCVAR_DEFINE_UINT32(ffxiii_gpu_wait_sleep_us, 50, "Game",
                       "Sleep this long, in microseconds, each time the game checks whether the "
                       "graphics chip is done (0: spin like the game)");
 
