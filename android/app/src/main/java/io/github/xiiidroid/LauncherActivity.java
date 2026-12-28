@@ -1,16 +1,11 @@
 package io.github.xiiidroid;
 
-import android.animation.ObjectAnimator;
-import android.animation.PropertyValuesHolder;
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
@@ -18,9 +13,10 @@ import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.AccelerateDecelerateInterpolator;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.CompoundButton;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -37,28 +33,25 @@ public final class LauncherActivity extends Activity {
     private static final int PICK_PICTURE = 1;
     private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
     private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
-    private static final int TEXT = Color.rgb(242, 245, 255);
-    private static final int NIGHT = Color.rgb(10, 13, 42);
 
     private ImageView picture;
     private View shade;
     private LinearLayout menu;
     private View title;
     private TextView status;
+    private TextView notice;
     private Button start;
     private Button options;
     private View panel;
     private View panelFirst;
     private Button reset;
-    private ObjectAnimator drift;
-    private ObjectAnimator glow;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Logs.installCrashHandler(this);
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(NIGHT);
+        root.setBackgroundColor(Shapes.NIGHT);
 
         picture = new ImageView(this);
         picture.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> StartPicture.fill(picture, r - l, b - t));
@@ -67,18 +60,18 @@ public final class LauncherActivity extends Activity {
         root.addView(shade, new FrameLayout.LayoutParams(MATCH, MATCH));
 
         menu = buildMenu();
-        root.addView(menu, new FrameLayout.LayoutParams(dp(300), WRAP));
+        root.addView(menu, new FrameLayout.LayoutParams(dp(316), WRAP));
         panel = buildPanel();
         panel.setVisibility(View.GONE);
         root.addView(panel, new FrameLayout.LayoutParams(MATCH, MATCH));
         setContentView(root);
 
-        drift = ObjectAnimator.ofPropertyValuesHolder(picture, PropertyValuesHolder.ofFloat(View.SCALE_X, 1f, 1.045f),
-            PropertyValuesHolder.ofFloat(View.SCALE_Y, 1f, 1.045f));
-        repeat(drift, 16000);
-        glow = ObjectAnimator.ofFloat(start, View.TRANSLATION_Z, dp(3), dp(14));
-        repeat(glow, 1600);
         showPicture();
+        // One short entrance, then nothing moves: a still screen costs no GPU work and no heat.
+        picture.setAlpha(0f);
+        picture.animate().alpha(1f).setDuration(500);
+        menu.setTranslationY(dp(10));
+        menu.animate().translationY(0).setDuration(500).setInterpolator(new DecelerateInterpolator());
     }
 
     private LinearLayout buildMenu() {
@@ -90,38 +83,34 @@ public final class LauncherActivity extends Activity {
 
         LinearLayout heading = new LinearLayout(this);
         heading.setOrientation(LinearLayout.VERTICAL);
-        TextView name = text(R.string.title, 68, TEXT);
-        name.setTypeface(Typeface.create("sans-serif-thin", Typeface.NORMAL));
-        name.setLetterSpacing(.16f);
-        name.setIncludeFontPadding(false);
-        heading.addView(name);
-        TextView subtitle = text(R.string.subtitle, 15, Color.rgb(255, 210, 180));
-        subtitle.setLetterSpacing(.62f);
-        subtitle.setPadding(dp(4), dp(4), 0, dp(22));
+        ImageView name = new ImageView(this);
+        name.setImageResource(R.drawable.title);
+        name.setContentDescription(getString(R.string.title));
+        heading.addView(name, new LinearLayout.LayoutParams(WRAP, WRAP));
+        TextView subtitle = text(R.string.subtitle, 14.5f, Shapes.SOFT_TEXT);
+        subtitle.setLetterSpacing(.66f);
+        subtitle.setPadding(dp(3), dp(7), 0, dp(22));
         heading.addView(subtitle);
         title = heading;
         column.addView(heading);
 
-        start = button(R.string.start, 17, startShape(), v -> startGame());
+        start = button(R.string.start, 17, true, v -> startGame());
         start.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        start.setLetterSpacing(.14f);
+        start.setLetterSpacing(.2f);
         // Lit from the first moment, so that the first D-pad press already moves on to the options.
         start.setFocusableInTouchMode(true);
-        if (android.os.Build.VERSION.SDK_INT >= 28) start.setOutlineSpotShadowColor(Color.rgb(72, 196, 192));
         column.addView(start, row(54, 0));
-        options = button(R.string.options, 14, plainShape(21), v -> openPanel(true));
-        column.addView(options, row(42, 14));
+        options = button(R.string.options, 14, false, v -> openPanel(true));
+        column.addView(options, row(42, 12));
 
-        status = text(R.string.game_ok, 13, TEXT);
-        status.setPadding(dp(14), dp(6), dp(14), dp(6));
+        status = text(R.string.game_ok, 13, Shapes.TEXT);
+        status.setCompoundDrawablePadding(dp(8));
         LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(WRAP, WRAP);
-        under.topMargin = dp(14);
+        under.topMargin = dp(12);
         column.addView(status, under);
-        TextView notice = text(R.string.unofficial, 10, Color.rgb(213, 220, 245));
-        notice.setPadding(dp(14), dp(5), dp(14), dp(5));
-        notice.setBackground(pill(Color.argb(120, 10, 13, 42), 10));
+        notice = text(R.string.unofficial, 10, Shapes.SOFT_TEXT);
         LinearLayout.LayoutParams last = new LinearLayout.LayoutParams(WRAP, WRAP);
-        last.topMargin = dp(10);
+        last.topMargin = dp(4);
         column.addView(notice, last);
         return column;
     }
@@ -132,10 +121,10 @@ public final class LauncherActivity extends Activity {
         list.setPadding(dp(28), dp(20), dp(28), dp(20));
 
         list.addView(heading(R.string.picture_title));
-        Button choose = button(R.string.picture_choose, 14, plainShape(21), v -> pickPicture());
+        Button choose = button(R.string.picture_choose, 14, false, v -> pickPicture());
         panelFirst = choose;
         list.addView(choose, row(42, 6));
-        reset = button(R.string.picture_reset, 14, plainShape(21), v -> {
+        reset = button(R.string.picture_reset, 14, false, v -> {
             StartPicture.file(this).delete();
             showPicture();
             panelFirst.requestFocus();
@@ -143,20 +132,20 @@ public final class LauncherActivity extends Activity {
         list.addView(reset, row(42, 8));
         CheckBox side = new CheckBox(this);
         side.setText(R.string.picture_side);
-        side.setTextColor(TEXT);
+        dress(side);
         side.setChecked(StartPicture.buttonsOnRight(this));
         side.setOnCheckedChangeListener((view, right) -> {
             StartPicture.preferences(this).edit().putBoolean("buttons_right", right).apply();
             showPicture();
         });
-        list.addView(side, row(44, 4));
+        list.addView(side, row(38, 6));
 
         list.addView(heading(R.string.fps_title));
         RadioGroup rates = new RadioGroup(this);
         RadioButton thirty = radio(R.string.fps_30);
         RadioButton sixty = radio(R.string.fps_60);
-        rates.addView(thirty);
-        rates.addView(sixty);
+        rates.addView(thirty, row(38, 0));
+        rates.addView(sixty, row(38, 0));
         rates.check((sixty(this) ? sixty : thirty).getId());
         rates.setOnCheckedChangeListener((group, id) ->
             StartPicture.preferences(this).edit().putBoolean("fps_60", id == sixty.getId()).apply());
@@ -167,23 +156,23 @@ public final class LauncherActivity extends Activity {
             RadioGroup drivers = new RadioGroup(this);
             RadioButton turnip = radio(R.string.driver_turnip);
             RadioButton system = radio(R.string.driver_system);
-            drivers.addView(turnip);
-            drivers.addView(system);
+            drivers.addView(turnip, row(38, 0));
+            drivers.addView(system, row(38, 0));
             drivers.check((GpuDriver.useSystem(this) ? system : turnip).getId());
             drivers.setOnCheckedChangeListener((group, id) -> GpuDriver.setUseSystem(this, id == system.getId()));
             list.addView(drivers);
         }
         list.addView(heading(R.string.folders_title));
-        TextView folders = text(0, 11, Color.rgb(200, 208, 238));
+        TextView folders = text(0, 11, Shapes.SOFT_TEXT);
         folders.setText(getString(R.string.folders, gameDir(this).getAbsolutePath(), Logs.directory(this).getAbsolutePath()));
         list.addView(folders);
-        list.addView(button(R.string.back, 14, plainShape(21), v -> openPanel(false)), row(42, 16));
+        list.addView(button(R.string.back, 14, false, v -> openPanel(false)), row(42, 16));
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(list);
-        scroll.setBackground(pill(Color.argb(244, 18, 22, 58), 20));
+        scroll.setBackground(new Shapes.Plate(dp(25), dp(1.2f), Shapes.LINE, 0xF5071226, 0xF5071226));
         FrameLayout cover = new FrameLayout(this);
-        cover.setBackgroundColor(Color.argb(150, 5, 7, 24));
+        cover.setBackgroundColor(0x6B030C1C);
         cover.setClickable(true);
         cover.setOnClickListener(v -> openPanel(false));
         cover.setFocusable(false);
@@ -214,8 +203,15 @@ public final class LauncherActivity extends Activity {
         title.setVisibility(own == null ? View.VISIBLE : View.INVISIBLE);
         reset.setVisibility(own == null ? View.GONE : View.VISIBLE);
         shade.setVisibility(own == null ? View.VISIBLE : View.GONE);
+        // The world is on the right of the scene; it changes sides with the buttons.
+        picture.setScaleX(own == null && right ? -1f : 1f);
+        // On the player's picture the small texts need something dark behind them.
+        for (TextView small : new TextView[] { status, notice }) {
+            small.setBackground(own == null ? null : new Shapes.Plate(dp(7), 0, 0, 0xC0051426, 0xC0051426));
+            small.setPadding(dp(own == null ? 3 : 10), dp(5), dp(own == null ? 3 : 10), dp(5));
+        }
         GradientDrawable dark = new GradientDrawable(right ? GradientDrawable.Orientation.RIGHT_LEFT
-            : GradientDrawable.Orientation.LEFT_RIGHT, new int[] { 0xE60A0D2A, 0x800A0D2A, 0x000A0D2A, 0x000A0D2A });
+            : GradientDrawable.Orientation.LEFT_RIGHT, new int[] { 0xDB051426, 0x99051426, 0x00051426, 0x00051426 });
         shade.setBackground(dark);
         FrameLayout.LayoutParams place = (FrameLayout.LayoutParams) menu.getLayoutParams();
         place.gravity = Gravity.CENTER_VERTICAL | (right ? Gravity.RIGHT : Gravity.LEFT);
@@ -272,20 +268,13 @@ public final class LauncherActivity extends Activity {
         for (int disc = 1; disc <= 3; ++disc) new File(game, "_discs/" + disc + "/white_data").mkdirs();
         String problem = GameCheck.problem(game);
         status.setText(problem == null ? getString(R.string.game_ok) : problem);
-        status.setTextColor(problem == null ? Color.rgb(143, 240, 207) : Color.rgb(255, 210, 120));
-        status.setBackground(pill(Color.argb(problem == null ? 120 : 220, 10, 13, 42), 14));
+        int color = problem == null ? Shapes.TEXT : Color.rgb(255, 210, 120);
+        status.setTextColor(color);
+        status.setCompoundDrawablesRelativeWithIntrinsicBounds(
+            Shapes.mark(getResources().getDisplayMetrics().density, problem == null ? Shapes.ACCENT : color), null, null, null);
         start.setEnabled(problem == null);
         start.setAlpha(problem == null ? 1f : .45f);
         if (!panelOpen()) (problem == null ? start : options).requestFocus();
-        drift.start();
-        if (problem == null) glow.start();
-    }
-
-    @Override
-    protected void onPause() {
-        drift.cancel();
-        glow.cancel();
-        super.onPause();
     }
 
     @Override
@@ -318,13 +307,6 @@ public final class LauncherActivity extends Activity {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    private static void repeat(ObjectAnimator animator, long milliseconds) {
-        animator.setDuration(milliseconds);
-        animator.setRepeatCount(ValueAnimator.INFINITE);
-        animator.setRepeatMode(ValueAnimator.REVERSE);
-        animator.setInterpolator(new AccelerateDecelerateInterpolator());
-    }
-
     private LinearLayout.LayoutParams row(int height, int top) {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(MATCH, dp(height));
         params.topMargin = dp(top);
@@ -339,20 +321,32 @@ public final class LauncherActivity extends Activity {
         return view;
     }
 
-    private TextView heading(int value) {
-        TextView view = text(value, 15, Color.rgb(255, 210, 180));
+    private View heading(int value) {
+        LinearLayout line = new LinearLayout(this);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(0, dp(10), 0, dp(3));
+        TextView view = text(value, 11, Shapes.ACCENT);
         view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        view.setPadding(0, dp(12), 0, dp(4));
-        return view;
+        view.setAllCaps(true);
+        view.setLetterSpacing(.16f);
+        line.addView(view);
+        View rule = new View(this);
+        rule.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            new int[] { Shapes.LINE, Shapes.LINE & 0xFFFFFF }));
+        LinearLayout.LayoutParams rest = new LinearLayout.LayoutParams(0, dp(1), 1);
+        rest.leftMargin = dp(9);
+        line.addView(rule, rest);
+        return line;
     }
 
-    private Button button(int label, float sizeSp, Drawable shape, View.OnClickListener action) {
+    private Button button(int label, float sizeSp, boolean main, View.OnClickListener action) {
         Button view = new Button(this);
         view.setText(label);
         view.setAllCaps(false);
         view.setTextSize(sizeSp);
-        view.setTextColor(Color.WHITE);
-        view.setBackground(shape);
+        view.setLetterSpacing(.1f);
+        view.setTextColor(Shapes.buttonText());
+        view.setBackground(Shapes.button(getResources().getDisplayMetrics().density, main));
         view.setStateListAnimator(null);
         view.setOnClickListener(action);
         return view;
@@ -362,42 +356,16 @@ public final class LauncherActivity extends Activity {
         RadioButton button = new RadioButton(this);
         button.setId(View.generateViewId());
         button.setText(label);
-        button.setTextColor(TEXT);
-        button.setMinHeight(dp(40));
+        dress(button);
         return button;
     }
 
-    private GradientDrawable pill(int color, float radius) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setColor(color);
-        shape.setCornerRadius(dp(radius));
-        return shape;
-    }
-
-    private Drawable startShape() {
-        StateListDrawable states = new StateListDrawable();
-        states.addState(new int[] { android.R.attr.state_pressed }, startShape(Color.WHITE, 0xFF0B6167, 0xFF44409A, 0xFF9C3B51));
-        states.addState(new int[] { android.R.attr.state_focused }, startShape(Color.WHITE, 0xFF0F7F86, 0xFF5A55B9, 0xFFC2506A));
-        states.addState(new int[] {}, startShape(0x66FFFFFF, 0xFF0F7F86, 0xFF5A55B9, 0xFFC2506A));
-        return states;
-    }
-
-    private Drawable startShape(int edge, int... colors) {
-        GradientDrawable shape = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, colors);
-        shape.setCornerRadius(dp(27));
-        shape.setStroke(dp(3), edge);
-        return shape;
-    }
-
-    private Drawable plainShape(float radius) {
-        GradientDrawable focused = pill(0xF0323A86, radius);
-        focused.setStroke(dp(3), Color.WHITE);
-        GradientDrawable idle = pill(0xB00A0D2A, radius);
-        idle.setStroke(dp(1.5f), 0x80FFFFFF);
-        StateListDrawable states = new StateListDrawable();
-        states.addState(new int[] { android.R.attr.state_pressed }, focused);
-        states.addState(new int[] { android.R.attr.state_focused }, focused);
-        states.addState(new int[] {}, idle);
-        return states;
+    private void dress(CompoundButton button) {
+        float density = getResources().getDisplayMetrics().density;
+        button.setTextSize(14);
+        button.setTextColor(Shapes.TEXT);
+        button.setButtonDrawable(Shapes.check(density));
+        button.setBackground(Shapes.row(density));
+        button.setPadding(dp(10), 0, dp(8), 0);
     }
 }

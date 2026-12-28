@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- XIII, in five needles. Drawn for this app, no font. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp" android:height="93dp"
+    android:viewportWidth="452" android:viewportHeight="210">
+    <path android:fillColor="#F0F6FF" android:pathData="M6,4L81.0,110.7L170,206L95.0,99.3Z" />
+    <path android:fillColor="#F0F6FF" android:pathData="M164,14L84.2,101.8L12,196L91.8,108.2Z" />
+    <path android:fillColor="#F0F6FF" android:pathData="M262,2L254.0,105.0L262,208L270.0,105.0Z" />
+    <path android:fillColor="#F0F6FF" android:pathData="M352,2L344.0,105.0L352,208L360.0,105.0Z" />
+    <path android:fillColor="#F0F6FF" android:pathData="M442,2L434.0,105.0L442,208L450.0,105.0Z" />
+</vector>

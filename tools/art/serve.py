@@ -1,6 +1,9 @@
 """Serves this folder and saves what its pages draw: python -I tools/art/serve.py OUTPUT_FOLDER
 
-Then open http://127.0.0.1:8713/wanderer.html?type=image/webp&save=start_scene.webp in a browser.
+Then open these in Chrome started with --use-angle=vulkan (Direct3D leaves speckles):
+http://127.0.0.1:8713/worlds.html?scene=worlds&n=60&type=image/webp&save=start_scene.webp
+http://127.0.0.1:8713/worlds.html?scene=icon_worlds&w=432&h=432&n=200&type=image/webp&save=icon_scene.webp
+The page reloads itself until the picture is complete.
 """
 import http.server
 import re

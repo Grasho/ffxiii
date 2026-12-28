@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="night">#0A0D2A</color>
+    <color name="night">#051426</color>
     <style name="Launcher" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
         <item name="android:windowBackground">@color/night</item>
-        <item name="android:colorAccent">#48C4C0</item>
+        <item name="android:colorAccent">#7FDCF5</item>
     </style>
     <style name="Game" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
         <item name="android:windowBackground">@android:color/black</item>
