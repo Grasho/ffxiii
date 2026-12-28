@@ -6,6 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
@@ -118,7 +119,7 @@ public final class LauncherActivity extends Activity {
     private View buildPanel() {
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
-        list.setPadding(dp(28), dp(20), dp(28), dp(20));
+        list.setPadding(dp(28), dp(14), dp(28), dp(16));
 
         list.addView(heading(R.string.picture_title));
         Button choose = button(R.string.picture_choose, 14, false, v -> pickPicture());
@@ -138,14 +139,14 @@ public final class LauncherActivity extends Activity {
             StartPicture.preferences(this).edit().putBoolean("buttons_right", right).apply();
             showPicture();
         });
-        list.addView(side, row(38, 6));
+        list.addView(side, row(34, 6));
 
         list.addView(heading(R.string.fps_title));
         RadioGroup rates = new RadioGroup(this);
         RadioButton thirty = radio(R.string.fps_30);
         RadioButton sixty = radio(R.string.fps_60);
-        rates.addView(thirty, row(38, 0));
-        rates.addView(sixty, row(38, 0));
+        rates.addView(thirty, row(34, 0));
+        rates.addView(sixty, row(34, 0));
         rates.check((sixty(this) ? sixty : thirty).getId());
         rates.setOnCheckedChangeListener((group, id) ->
             StartPicture.preferences(this).edit().putBoolean("fps_60", id == sixty.getId()).apply());
@@ -156,8 +157,8 @@ public final class LauncherActivity extends Activity {
             RadioGroup drivers = new RadioGroup(this);
             RadioButton turnip = radio(R.string.driver_turnip);
             RadioButton system = radio(R.string.driver_system);
-            drivers.addView(turnip, row(38, 0));
-            drivers.addView(system, row(38, 0));
+            drivers.addView(turnip, row(34, 0));
+            drivers.addView(system, row(34, 0));
             drivers.check((GpuDriver.useSystem(this) ? system : turnip).getId());
             drivers.setOnCheckedChangeListener((group, id) -> GpuDriver.setUseSystem(this, id == system.getId()));
             list.addView(drivers);
@@ -166,7 +167,7 @@ public final class LauncherActivity extends Activity {
         TextView folders = text(0, 11, Shapes.SOFT_TEXT);
         folders.setText(getString(R.string.folders, gameDir(this).getAbsolutePath(), Logs.directory(this).getAbsolutePath()));
         list.addView(folders);
-        list.addView(button(R.string.back, 14, false, v -> openPanel(false)), row(42, 16));
+        list.addView(button(R.string.back, 14, false, v -> openPanel(false)), row(42, 12));
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(list);
@@ -177,7 +178,7 @@ public final class LauncherActivity extends Activity {
         cover.setOnClickListener(v -> openPanel(false));
         cover.setFocusable(false);
         FrameLayout.LayoutParams centre = new FrameLayout.LayoutParams(dp(460), WRAP, Gravity.CENTER);
-        centre.topMargin = centre.bottomMargin = dp(20);
+        centre.topMargin = centre.bottomMargin = dp(12);
         cover.addView(scroll, centre);
         return cover;
     }
@@ -324,7 +325,7 @@ public final class LauncherActivity extends Activity {
     private View heading(int value) {
         LinearLayout line = new LinearLayout(this);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setPadding(0, dp(10), 0, dp(3));
+        line.setPadding(0, dp(9), 0, dp(2));
         TextView view = text(value, 11, Shapes.ACCENT);
         view.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         view.setAllCaps(true);
@@ -364,7 +365,7 @@ public final class LauncherActivity extends Activity {
         float density = getResources().getDisplayMetrics().density;
         button.setTextSize(14);
         button.setTextColor(Shapes.TEXT);
-        button.setButtonDrawable(Shapes.check(density));
+        button.setButtonDrawable(new InsetDrawable(Shapes.check(density), dp(8), 0, 0, 0));
         button.setBackground(Shapes.row(density));
         button.setPadding(dp(10), 0, dp(8), 0);
     }
