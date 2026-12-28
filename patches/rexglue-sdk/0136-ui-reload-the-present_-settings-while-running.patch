@@ -1,0 +1,41 @@
+From 18ba0f8d2efec2f498cb57a1b03e33322cc10e0b Mon Sep 17 00:00:00 2001
+From: xiii-droid <xiii-droid@localhost>
+Date: Mon, 28 Dec 2026 11:57:58 -0500
+Subject: [PATCH] ui: reload the present_* settings while running
+
+---
+ include/rex/ui/presenter.h | 2 ++
+ src/ui/presenter.cpp       | 4 ++++
+ 2 files changed, 6 insertions(+)
+
+diff --git a/include/rex/ui/presenter.h b/include/rex/ui/presenter.h
+index 58f06306..2f864f30 100644
+--- a/include/rex/ui/presenter.h
++++ b/include/rex/ui/presenter.h
+@@ -378,6 +378,8 @@ class Presenter {
+   }
+   // For simplicity, may be called repeatedly even if no changes have been made.
+   void SetGuestOutputPaintConfigFromUIThread(const GuestOutputPaintConfig& new_config);
++  // Applies the present_* settings as they are now.
++  void ReloadGuestOutputPaintConfigFromUIThread();
+ 
+   void AddUIDrawerFromUIThread(UIDrawer* drawer, size_t z_order);
+   void RemoveUIDrawerFromUIThread(UIDrawer* drawer);
+diff --git a/src/ui/presenter.cpp b/src/ui/presenter.cpp
+index 2b501b68..8a78c9bf 100644
+--- a/src/ui/presenter.cpp
++++ b/src/ui/presenter.cpp
+@@ -674,6 +674,10 @@ bool Presenter::RefreshGuestOutput(
+   return is_active;
+ }
+ 
++void Presenter::ReloadGuestOutputPaintConfigFromUIThread() {
++  SetGuestOutputPaintConfigFromUIThread(BuildGuestOutputPaintConfigFromCVar());
++}
++
+ void Presenter::SetGuestOutputPaintConfigFromUIThread(const GuestOutputPaintConfig& new_config) {
+   // For simplicity, this may be called externally repeatedly.
+   // Lock the mutex only when something has been modified, and also don't
+-- 
+2.56.1.windows.2
+

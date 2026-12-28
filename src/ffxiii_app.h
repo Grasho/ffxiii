@@ -7,6 +7,8 @@
 #include <rex/input/device_assignment.h>
 #include <rex/input/input_system.h>
 #include <rex/rex_app.h>
+#include <rex/system/interfaces/graphics.h>
+#include <rex/ui/presenter.h>
 
 #include "live_tune.h"
 #include "thread_cores.h"
@@ -29,7 +31,14 @@ class FfxiiiApp : public rex::ReXApp {
   // their built-in pad twice, which would otherwise leave the pad in use on player 2.
   void OnPostSetup() override {
 #if defined(__ANDROID__)
-    xiii::StartLiveTuning();
+    xiii::StartLiveTuning([this] {
+      app_context().CallInUIThread([this] {
+        auto* graphics = runtime() ? runtime()->graphics_system() : nullptr;
+        if (graphics && graphics->presenter()) {
+          graphics->presenter()->ReloadGuestOutputPaintConfigFromUIThread();
+        }
+      });
+    });
     xiii::StartCoreKeeper();
 #endif
     if (auto* input = static_cast<rex::input::InputSystem*>(runtime()->input_system())) {

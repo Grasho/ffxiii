@@ -11,6 +11,7 @@
 
 #include <chrono>
 #include <fstream>
+#include <functional>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -23,11 +24,12 @@
 
 namespace xiii {
 
-inline void StartLiveTuning() {
+// reload_present applies changed present_* settings.
+inline void StartLiveTuning(std::function<void()> reload_present) {
 #if defined(XIII_TRACE)
   StartTrace();
 #endif
-  std::thread([] {
+  std::thread([reload_present = std::move(reload_present)] {
     const char* path = "/sdcard/Android/data/io.github.xiiidroid/files/live.txt";
     std::string applied;
     std::string dumped;  // the last trace_dump value acted on
@@ -61,6 +63,7 @@ inline void StartLiveTuning() {
 #endif
         } else {
           ok = rex::cvar::SetFlagByName(name, value);
+          if (ok && name.rfind("present_", 0) == 0) reload_present();
         }
         REXLOG_WARN("live setting {}={} {}", name, value, ok ? "applied" : "refused");
       }
