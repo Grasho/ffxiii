@@ -91,8 +91,14 @@ public final class RuntimeActivity extends SDLActivity {
         // The game draws below the screen's resolution: smooth its edges, then scale up sharply.
         nativeSetenv("REX_SWAP_POST_EFFECT", "fxaa");
         nativeSetenv("REX_PRESENT_EFFECT", "fsr");
-        // ff13-lr-recomp also turns off page-state clearing and occlusion queries for speed. Not
-        // needed here, so both stay at their defaults.
+        // Together 23% less GPU work per frame at 60 (9.7 to 7.5 million cycles, same spot), no glitches
+        // seen in a walk and a battle. Page-state clearing off made characters flash in an early
+        // version: only together with VERTEX_REQUEST_ALWAYS, which sends rewritten vertices again.
+        nativeSetenv("REX_VULKAN_DIRECT_HOST_RESOLVE_2X", "true");
+        nativeSetenv("REX_VULKAN_HOIST_UPLOADS", "true");
+        nativeSetenv("REX_VULKAN_VERTEX_REQUEST_ALWAYS", "true");
+        nativeSetenv("REX_CLEAR_MEMORY_PAGE_STATE", "false");
+        // ff13-lr-recomp also turns off occlusion queries for speed. Not needed here.
         // Battery: keep the game's own texture filtering, not the runtime's forced 4x anisotropic.
         nativeSetenv("REX_ANISOTROPIC_OVERRIDE", "-1");
         // Logging costs time on the render thread: warnings and errors only.
