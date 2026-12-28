@@ -1,72 +1,170 @@
-# Building and running
+# Install guide
 
-**Status:** built this way on one Windows 11 PC and played on one AYN Thor. The steps have
-not been repeated on a clean PC, so something may be missing.
+From three disc images to the game on your handheld. You type a few commands and wait; no
+programming is needed. Most of the time goes into downloads, the first build and the 16 GB copy.
 
-Windows 10 or 11. Keep your disc images and the game data outside the repository.
-Commands are run from the repository root in a Command Prompt.
+**Tested on** one Windows 11 PC (16 threads, 32 GB of memory) and one AYN Thor. The steps have not
+been repeated on a freshly installed PC, so tell us if something is missing.
 
-## Once
+**Space on the PC:** about 15 GB for the game data, 12 GB for tools and build files, plus Visual
+Studio and your disc images.
 
-1. Install Git, Python 3 and the Visual Studio Build Tools with the C++ workload and CMake.
-2. Unpack LLVM 22.1.8 to `C:\dev\llvm` (or set `XIII_LLVM`) and a JDK 17 to `C:\dev\jdk17`
-   (or set `XIII_JDK` and `JAVA_HOME`).
-3. Install the Android SDK with NDK 28.2.13676358, platform 35 and build-tools 35.0.0, and
-   read and accept Google's licences yourself. `tools/setup_android.ps1` does this if your
-   PC allows PowerShell scripts; otherwise use Android Studio's SDK Manager. Set
-   `ANDROID_HOME` if it is not `C:\dev\android-sdk`.
-4. Get the submodules (or clone with `--recursive`):
+Type the commands in a **Command Prompt** (Start, type `cmd`, Enter), not PowerShell. Use the
+folders shown here (`C:\dev\...`): the tools look there by default and avoid problems with
+spaces or OneDrive. [Other folders](#other-folders) are possible.
 
-       git submodule update --init --recursive
+## 1. Install the build tools
 
-5. Fetch, patch and build the ReXGlue SDK for the PC:
+**Git, Python and Visual Studio Build Tools** (C++ compiler, CMake, Windows SDK):
 
-       tools\setup_sdk.cmd
+    winget install -e --id Git.Git
+    winget install -e --id Python.Python.3.13
+    winget install -e --id Microsoft.VisualStudio.BuildTools --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
 
-   The source goes to `C:\dev\rexglue-sdk` (`REXGLUE_SDK_SOURCE`) and the PC tools to
-   `C:\dev\rexglue` (`REXGLUE_PREFIX`). See `patches/README.md`.
+Close the Command Prompt and open a new one, so that it finds them. `python --version` should
+print a version; if the Microsoft Store opens instead, turn off the `python.exe` entry under
+Settings > Apps > Advanced app settings > App execution aliases.
 
-## Game data and code generation
+**LLVM 22.1.8** (862 MB) and **Java 17**:
 
-    python -I tools/discs.py extract --out C:\dev\ffxiii-gamedata "disc1.iso" "disc2.iso" "disc3.iso"
+    mkdir C:\dev\dl C:\dev\llvm C:\dev\jdk17
+    curl -L -o C:\dev\dl\llvm.tar.xz "https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/clang+llvm-22.1.8-x86_64-pc-windows-msvc.tar.xz"
+    curl -L -o C:\dev\dl\jdk17.zip "https://api.adoptium.net/v3/binary/latest/17/ga/windows/x64/jdk/hotspot/normal/eclipse"
+    tar -xf C:\dev\dl\llvm.tar.xz -C C:\dev\llvm --strip-components=1
+    tar -xf C:\dev\dl\jdk17.zip -C C:\dev\jdk17 --strip-components=1
+
+Check: both of these print a version.
+
+    C:\dev\llvm\bin\clang.exe --version
+    C:\dev\jdk17\bin\java.exe -version
+
+## 2. Download this project
+
+    cd /d C:\dev
+    git clone --recursive https://github.com/Grasho/ffxiii
+    cd ffxiii
+
+All later commands are typed in `C:\dev\ffxiii`.
+
+Now the **Android tools**. Google shows its licences; read them and answer each one with `y` if
+you agree:
+
+    powershell -ExecutionPolicy Bypass -File tools\setup_android.ps1
+
+## 3. Prepare the recompiler
+
+    tools\setup_sdk.cmd
+
+This downloads ReXGlue, adds our patches and builds it. It is ready when the last line shows a
+version.
+
+## 4. Unpack your discs
+
+First check that you have the supported release. Put in the paths of your own files:
+
+    python -I tools\discs.py info "D:\disc1.iso" "D:\disc2.iso" "D:\disc3.iso"
+
+| Disc | Title ID | Media ID |
+|---|---|---|
+| 1 | `535107E4` | `602A3E5A` |
+| 2 | `535107E4` | `40E764B6` |
+| 3 | `535107E4` | `0FE8E2F9` |
+
+Other releases are refused. If yours match, unpack all three into one folder:
+
+    python -I tools\discs.py extract --out C:\dev\ffxiii-gamedata "D:\disc1.iso" "D:\disc2.iso" "D:\disc3.iso"
+
+## 5. Translate the game
+
     tools\codegen.cmd C:\dev\ffxiii-gamedata
 
-`codegen.cmd` links the folder to `game\` and recompiles `default.xex` into `generated\`.
-Both are ignored by git. Never commit or share them.
+This turns the game's program into C++ in the folder `generated`. Never share that folder.
 
-## APK
+## 6. Build, install and copy
 
-    python -I tools/build_android.py
+On the Thor:
 
-This builds the Android SDK libraries (installed to `C:\dev\rexglue-android`, or
-`REXGLUE_ANDROID_PREFIX`), `libmain.so` and the APK
-(`android/app/build/outputs/apk/debug/app-debug.apk`). It downloads Gradle, the Android
-Gradle plugin and the Turnip driver. The steps `sdk`, `native`, `apk` and `install` can be
-run one at a time.
+1. Settings > About: tap the build number seven times.
+2. Settings > System > Developer options: turn on **USB debugging**.
+3. Connect it to the PC, unlock it and accept the question on its screen.
 
-The APK contains code recompiled from your copy of the game. Do not share it.
+Then, on the PC:
 
-## Device
+    tools\build_and_install.cmd C:\dev\ffxiii-gamedata
 
-Turn on USB debugging on the Thor and accept the prompt.
+It builds the app, installs it, opens it once and copies the game (about 16 GB). Keep the Thor
+connected. If the copy stops, run the same command again: finished files are skipped.
 
-    python -I tools/build_android.py install
+When it says DONE, unplug the Thor, open **XIII Droid** and press **PRESS START**.
 
-Open XIII Droid once (it creates its folders), close it, then copy the data (about 16 GB).
-Run the same command again if it stops; finished files are skipped.
+---
 
-    python -I tools/push_game_data.py C:\dev\ffxiii-gamedata
+## Update to a newer version
 
-Open the app and press **Start game**. After a problem:
+Your saves and the game data on the Thor stay.
 
-    python -I tools/logs.py
+    cd /d C:\dev\ffxiii
+    git pull --recurse-submodules
+    rmdir /s /q C:\dev\rexglue-sdk
+    tools\setup_sdk.cmd
+    tools\codegen.cmd C:\dev\ffxiii-gamedata
+    tools\build_and_install.cmd C:\dev\ffxiii-gamedata
 
-This saves logcat and the app's logs under `out/device-logs/`. Check them for personal
-details before attaching them to an issue.
+The `rmdir` line removes the old patched ReXGlue, which `setup_sdk.cmd` would otherwise keep. Leave
+out that line and the next one only if nothing under `patches` changed.
 
-## Device check
+Always update from the PC you first installed from. Android refuses an app built on another PC
+until the old one is uninstalled, and that can delete your saves.
 
-| Check | Result |
+## Back up your saves
+
+With the game closed and the Thor connected:
+
+    C:\dev\android-sdk\platform-tools\adb.exe pull /sdcard/Android/data/io.github.xiiidroid/files/user C:\dev\ffxiii-saves
+
+## Troubleshooting
+
+| Problem | Try |
 |---|---|
-| Title screen appears | yes (AYN Thor) |
-| First battle, frame rate | 30, or close to 60 with the 60 option (AYN Thor) |
+| `tar` cannot open `llvm.tar.xz` | An older Windows. Unpack it with [7-Zip](https://www.7-zip.org) (twice: `.xz`, then `.tar`) so that `C:\dev\llvm\bin\clang.exe` exists. |
+| "Visual Studio Build Tools ... were not found", "cmake or ninja not found" | Open the Visual Studio Installer, choose Modify and tick **Desktop development with C++** with its CMake tools. |
+| "... is at ..., expected ..." from `setup_sdk.cmd` | An unfinished download. Delete `C:\dev\rexglue-sdk` and run it again. |
+| "no devices/emulators found" or "unauthorized" | Unlock the Thor, accept the USB debugging question, try another cable or port. |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed app was built on another PC. Back up your saves, uninstall it, install again. |
+| "The game data is missing" in the app | The copy did not finish. Run step 6 again. |
+| "Unsupported default.xex" | Another release of the game. Only the one in step 4 works. |
+| The build stops | Read the end of `out\android_build.log`. |
+| Too hot, or a short battery life | See **Heat** in the [README](../README.md#playing), or choose 30 in Options. |
+| Wrong graphics on a device other than the Thor | Options > Graphics driver: try the other one. |
+| The game crashes or freezes | Collect the logs (below) and open an issue. |
+
+Logs, with the Thor connected, right after the problem:
+
+    python -I tools\logs.py
+
+They land in `out\device-logs`. Look through them for personal details before you attach them.
+Never attach game files or the APK.
+
+## Other folders
+
+Set these before running the tools, for example `set ANDROID_HOME=D:\android-sdk`:
+
+| Variable | Default |
+|---|---|
+| `XIII_LLVM` | `C:\dev\llvm` |
+| `XIII_JDK` (`tools\*.cmd`) and `JAVA_HOME` (`build_android.py`) | `C:\dev\jdk17` |
+| `ANDROID_HOME` | `C:\dev\android-sdk` (`setup_android.ps1` always uses this one) |
+| `REXGLUE_SDK_SOURCE` | `C:\dev\rexglue-sdk` |
+| `REXGLUE_PREFIX` | `C:\dev\rexglue` |
+| `REXGLUE_ANDROID_PREFIX` | `C:\dev\rexglue-android` |
+
+## Step by step instead of `build_and_install.cmd`
+
+    python -I tools\build_android.py
+    python -I tools\build_android.py install
+    python -I tools\push_game_data.py C:\dev\ffxiii-gamedata
+
+Open the app once between the last two, so that it creates its folders, and close it again.
+`build_android.py` also takes the single steps `sdk`, `native` and `apk`. The APK is
+`android\app\build\outputs\apk\debug\app-debug.apk`; Gradle, the Android plugin and the Turnip
+driver are downloaded during the build.
