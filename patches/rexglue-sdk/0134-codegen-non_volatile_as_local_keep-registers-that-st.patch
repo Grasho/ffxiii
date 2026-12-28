@@ -1,0 +1,178 @@
+From 7b3952b84b721d5a48b2f72d24cbd25694fce5b8 Mon Sep 17 00:00:00 2001
+From: xiii-droid <xiii-droid@localhost>
+Date: Mon, 28 Dec 2026 11:34:06 -0500
+Subject: [PATCH] codegen: non_volatile_as_local_keep, registers that stay in
+ the context (from fnxf_xiii)
+
+For a game whose code uses some non-volatile registers outside the ABI: the rest can live in
+host locals, and a save or restore helper that covers a kept register is still called.
+
+Adapted from fnxf_xiii (GPL-3.0).
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ include/rex/codegen/config.h           | 13 ++++++++++++
+ src/codegen/builders/builder_context.h |  5 +++++
+ src/codegen/builders/context.cpp       | 29 ++++++++++++++++++++++----
+ src/codegen/config.cpp                 | 26 +++++++++++++++++++++++
+ 4 files changed, 69 insertions(+), 4 deletions(-)
+
+diff --git a/include/rex/codegen/config.h b/include/rex/codegen/config.h
+index 8200139a..391aee0a 100644
+--- a/include/rex/codegen/config.h
++++ b/include/rex/codegen/config.h
+@@ -96,6 +96,19 @@ struct RecompilerConfig {
+   bool crRegistersAsLocalVariables = false;
+   bool nonArgumentRegistersAsLocalVariables = false;
+   bool nonVolatileRegistersAsLocalVariables = false;
++  /// non_volatile_as_local_keep = ["v14-v31", "r30", ...]: registers that stay in ctx under
++  /// non_volatile_as_local, for a game whose code uses them outside the ABI. A save/restore helper
++  /// that covers one of them is called, not left out. Adapted from fnxf_xiii (GPL-3.0).
++  uint32_t nonVolatileKeepR = 0;      ///< bit i: ri
++  uint32_t nonVolatileKeepF = 0;      ///< bit i: fi
++  uint64_t nonVolatileKeepV[2] = {};  ///< bit i of [i / 64]: vi
++  bool nonVolatileKept(char kind, size_t index) const {
++    if (kind == 'r')
++      return index < 32 && (nonVolatileKeepR >> index & 1);
++    if (kind == 'f')
++      return index < 32 && (nonVolatileKeepF >> index & 1);
++    return index < 128 && (nonVolatileKeepV[index / 64] >> (index % 64) & 1);
++  }
+   bool generateExceptionHandlers = false;  ///< Generate SEH exception handler wrappers
+ 
+   // === Analysis tuning (optional) ===
+diff --git a/src/codegen/builders/builder_context.h b/src/codegen/builders/builder_context.h
+index 33ac6d0b..d4777aef 100644
+--- a/src/codegen/builders/builder_context.h
++++ b/src/codegen/builders/builder_context.h
+@@ -114,6 +114,11 @@ struct BuilderContext {
+    */
+   bool localizeNonVolatiles() const;
+ 
++  /**
++   * @brief Whether a __save* / __rest* helper covers a non_volatile_as_local_keep register.
++   */
++  bool helperCoversKeptRegister(const std::string& name) const;
++
+   /**
+    * @brief Get expression for general-purpose register access.
+    * @param index Register index (0-31)
+diff --git a/src/codegen/builders/context.cpp b/src/codegen/builders/context.cpp
+index a4706dd1..a0cca847 100644
+--- a/src/codegen/builders/context.cpp
++++ b/src/codegen/builders/context.cpp
+@@ -13,6 +13,7 @@
+ #include "helpers.h"
+ 
+ #include <algorithm>
++#include <cstdlib>
+ 
+ #include <rex/codegen/binary_view.h>
+ #include <rex/logging.h>
+@@ -48,11 +49,29 @@ bool BuilderContext::localizeNonVolatiles() const {
+   return config().nonVolatileRegistersAsLocalVariables && !fn.sharesRegisters();
+ }
+ 
++// __savegprlr_N / __savefpr_N cover N..31, __savevmx_N covers N..31 or N..127 (and __rest*). One that
++// covers a non_volatile_as_local_keep register works on ctx, so its call has to stay.
++bool BuilderContext::helperCoversKeptRegister(const std::string& name) const {
++  size_t us = name.rfind('_');
++  if (us == std::string::npos)
++    return false;
++  const unsigned n = static_cast<unsigned>(std::strtoul(name.c_str() + us + 1, nullptr, 10));
++  const char kind = name.find("gprlr") != std::string::npos ? 'r'
++                    : name.find("fpr") != std::string::npos ? 'f'
++                                                            : 'v';
++  const unsigned last = (kind == 'v' && n >= 64) ? 127 : 31;
++  for (unsigned i = n; i <= last; ++i) {
++    if (config().nonVolatileKept(kind, i))
++      return true;
++  }
++  return false;
++}
++
+ std::string BuilderContext::r(size_t index) {
+   const auto& cfg = config();
+   if ((cfg.nonArgumentRegistersAsLocalVariables &&
+        (index == 0 || index == 2 || index == 11 || index == 12)) ||
+-      (localizeNonVolatiles() && index >= 14)) {
++      (localizeNonVolatiles() && index >= 14 && !cfg.nonVolatileKept('r', index))) {
+     locals.r[index] = true;
+     return fmt::format("r{}", index);
+   }
+@@ -62,7 +81,7 @@ std::string BuilderContext::r(size_t index) {
+ std::string BuilderContext::f(size_t index) {
+   const auto& cfg = config();
+   if ((cfg.nonArgumentRegistersAsLocalVariables && index == 0) ||
+-      (localizeNonVolatiles() && index >= 14)) {
++      (localizeNonVolatiles() && index >= 14 && !cfg.nonVolatileKept('f', index))) {
+     locals.f[index] = true;
+     return fmt::format("f{}", index);
+   }
+@@ -72,7 +91,8 @@ std::string BuilderContext::f(size_t index) {
+ std::string BuilderContext::v(size_t index) {
+   const auto& cfg = config();
+   if ((cfg.nonArgumentRegistersAsLocalVariables && (index >= 32 && index <= 63)) ||
+-      (localizeNonVolatiles() && ((index >= 14 && index <= 31) || (index >= 64 && index <= 127)))) {
++      (localizeNonVolatiles() && ((index >= 14 && index <= 31) || (index >= 64 && index <= 127)) &&
++       !cfg.nonVolatileKept('v', index))) {
+     locals.v[index] = true;
+     return fmt::format("v{}", index);
+   }
+@@ -203,7 +223,8 @@ void BuilderContext::emit_function_call(uint32_t address) {
+       // spill to locals they are no-ops that scribble zeros on the caller's
+       // frame. A share_registers function still has to elide them.
+       if (cfg.nonVolatileRegistersAsLocalVariables &&
+-          (name.find("__rest") == 0 || name.find("__save") == 0)) {
++          (name.find("__rest") == 0 || name.find("__save") == 0) &&
++          !helperCoversKeptRegister(name)) {
+         // print nothing - these are handled by local variable tracking
+         return;
+       }
+diff --git a/src/codegen/config.cpp b/src/codegen/config.cpp
+index 5da54a0d..35999537 100644
+--- a/src/codegen/config.cpp
++++ b/src/codegen/config.cpp
+@@ -13,6 +13,7 @@
+ // TOML config file loading
+ 
+ #include <algorithm>
++#include <cstdio>
+ #include <map>
+ #include <set>
+ 
+@@ -114,6 +115,31 @@ void ApplyToml(const toml::table& toml, RecompilerConfig& cfg, const std::string
+             hasBool("non_argument_as_local"), "non_argument_as_local");
+   MergeBool(cfg.nonVolatileRegistersAsLocalVariables, toml["non_volatile_as_local"].value_or(false),
+             hasBool("non_volatile_as_local"), "non_volatile_as_local");
++  // Additive: "rN", "fN", "vN" or a range "vA-vB".
++  if (auto keep = toml["non_volatile_as_local_keep"].as_array()) {
++    for (auto& entry : *keep) {
++      auto text = entry.value<std::string>();
++      unsigned first = 0, last = 0;
++      char kind = 0, kind2 = 0;
++      int n = text ? std::sscanf(text->c_str(), "%c%u-%c%u", &kind, &first, &kind2, &last) : 0;
++      if (n == 2)
++        last = first;
++      if ((n != 2 && n != 4) || (n == 4 && kind2 != kind) || last < first ||
++          (kind != 'r' && kind != 'f' && kind != 'v') || last >= (kind == 'v' ? 128u : 32u)) {
++        REXCODEGEN_ERROR("non_volatile_as_local_keep: expected \"rN\", \"fN\", \"vN\" or \"vA-vB\" ({})",
++                         filePath);
++        continue;
++      }
++      for (unsigned i = first; i <= last; ++i) {
++        if (kind == 'r')
++          cfg.nonVolatileKeepR |= 1u << i;
++        else if (kind == 'f')
++          cfg.nonVolatileKeepF |= 1u << i;
++        else
++          cfg.nonVolatileKeepV[i / 64] |= uint64_t(1) << (i % 64);
++      }
++    }
++  }
+   MergeBool(cfg.generateExceptionHandlers, toml["generate_exception_handlers"].value_or(false),
+             hasBool("generate_exception_handlers"), "generate_exception_handlers");
+   if (hasBool("is_dll")) {
+-- 
+2.56.1.windows.2
+

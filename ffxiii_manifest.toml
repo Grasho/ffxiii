@@ -12,9 +12,13 @@ out_directory_path = "generated/default"
 includes = ["config/overrides.toml"]
 # Keep these guest registers in host locals. fnxf_xiii's analysis of this game found no
 # function that reads a CR field, CTR or XER set by another one, and every lwarx has its
-# stwcx. in the same function. non_volatile_as_local stays off: the game's vector leaf
-# functions use v14-v31 as scratch and SDK 0.10.1 cannot keep just those in the context.
+# stwcx. in the same function. r14-r31 and f14-f31 too. The vector ones stay in the context:
+# about 80 of the game's functions use v14-v31 as scratch without saving them.
+# non_argument_as_local stays off: it hung ff13-lr-recomp at startup (r11, r12 and f0 carry
+# arguments into thunks and helpers).
 cr_as_local = true
 ctr_as_local = true
 xer_as_local = true
 reserved_as_local = true
+non_volatile_as_local = true
+non_volatile_as_local_keep = ["v14-v31", "v64-v127"]

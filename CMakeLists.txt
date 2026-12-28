@@ -36,6 +36,14 @@ if(ANDROID AND XIII_ANDROID_MARCH)
     endforeach()
 endif()
 
+# Guards, not speed: no multiply-add the guest did not ask for, and guest memory is read as
+# different types (as fnxf_xiii builds it).
+foreach(xiii_target ffxiii ffxiii_recomp)
+    if(NOT MSVC AND TARGET ${xiii_target})
+        target_compile_options(${xiii_target} PRIVATE -ffp-contract=off -fno-strict-aliasing)
+    endif()
+endforeach()
+
 # A diagnostic build that records which parts of the recompiled code run (src/trace.cpp).
 option(XIII_TRACE "Record which recompiled code runs" OFF)
 if(ANDROID AND XIII_TRACE)
