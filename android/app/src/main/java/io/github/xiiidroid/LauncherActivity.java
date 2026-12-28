@@ -151,6 +151,17 @@ public final class LauncherActivity extends Activity {
         });
         list.addView(side, row(44, 4));
 
+        list.addView(heading(R.string.fps_title));
+        RadioGroup rates = new RadioGroup(this);
+        RadioButton thirty = radio(R.string.fps_30);
+        RadioButton sixty = radio(R.string.fps_60);
+        rates.addView(thirty);
+        rates.addView(sixty);
+        rates.check((sixty(this) ? sixty : thirty).getId());
+        rates.setOnCheckedChangeListener((group, id) ->
+            StartPicture.preferences(this).edit().putBoolean("fps_60", id == sixty.getId()).apply());
+        list.addView(rates);
+
         if (GpuDriver.turnipSupported()) {
             list.addView(heading(R.string.driver_title));
             RadioGroup drivers = new RadioGroup(this);
@@ -241,6 +252,11 @@ public final class LauncherActivity extends Activity {
                 else Toast.makeText(this, R.string.picture_failed, Toast.LENGTH_LONG).show();
             });
         }, "start picture").start();
+    }
+
+    /** 60 frames a second chosen in the options; the default is the game's own 30. */
+    static boolean sixty(Activity activity) {
+        return StartPicture.preferences(activity).getBoolean("fps_60", false);
     }
 
     static File gameDir(Activity activity) {

@@ -13,6 +13,9 @@
     <string name="picture_reset">Use the original scene</string>
     <string name="picture_side">Buttons on the right</string>
     <string name="picture_failed">That picture could not be opened.</string>
+    <string name="fps_title">Frame rate</string>
+    <string name="fps_30">30, as on the console (recommended)</string>
+    <string name="fps_60">60, experimental: runs hotter</string>
     <string name="driver_title">Graphics driver</string>
     <string name="driver_turnip">Bundled Turnip (recommended)</string>
     <string name="driver_system">System driver</string>

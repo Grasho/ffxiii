@@ -102,6 +102,9 @@ public final class RuntimeActivity extends SDLActivity {
         // Face buttons do what is printed on them (pressing A is A).
         nativeSetenv("REX_GAMEPAD_FACE_BUTTONS_BY_POSITION", "false");
 
+        // src/frame_rate.cpp. 30 is the game's own rate.
+        nativeSetenv("REX_FFXIII_FPS", LauncherActivity.sixty(this) ? "60" : "30");
+
         GpuDriver driver = GpuDriver.selected(this);
         String driverName = "system";
         if (driver != null) {
