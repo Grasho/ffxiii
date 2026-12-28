@@ -1,0 +1,72 @@
+From 86f492108bf7a6a81d95a42212f85751d1cc1f6d Mon Sep 17 00:00:00 2001
+From: Grasho <noreply@xiii-droid.invalid>
+Date: Mon, 28 Dec 2026 14:09:16 -0500
+Subject: [PATCH] Sleeping timer thread, waits without polling and no needless
+ XMA wake by default
+
+Measured on the Thor at 60 FPS: about 7 percent of a core less for the wake,
+about 1 for the two waits. Sound checked by ear.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/audio/audio_system.cpp         | 2 +-
+ src/audio/xma_decoder.cpp          | 2 +-
+ src/core/timer_queue.cpp           | 2 +-
+ src/graphics/command_processor.cpp | 2 +-
+ 4 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/src/audio/audio_system.cpp b/src/audio/audio_system.cpp
+index 2475b485..d7f8d8fb 100644
+--- a/src/audio/audio_system.cpp
++++ b/src/audio/audio_system.cpp
+@@ -31,7 +31,7 @@
+ #include <sys/resource.h>
+ #endif
+ 
+-REXCVAR_DEFINE_BOOL(audio_worker_wait_no_poll, false, "Audio",
++REXCVAR_DEFINE_BOOL(audio_worker_wait_no_poll, true, "Audio",
+                     "The audio worker sleeps until sound is needed instead of waking every "
+                     "millisecond to look for user callbacks");
+ REXCVAR_DEFINE_INT32(
+diff --git a/src/audio/xma_decoder.cpp b/src/audio/xma_decoder.cpp
+index fdf66a2e..804c434a 100644
+--- a/src/audio/xma_decoder.cpp
++++ b/src/audio/xma_decoder.cpp
+@@ -30,7 +30,7 @@ extern "C" {
+ #include "libavutil/log.h"
+ }  // extern "C"
+ 
+-REXCVAR_DEFINE_BOOL(xma_skip_worker_wake, false, "Audio",
++REXCVAR_DEFINE_BOOL(xma_skip_worker_wake, true, "Audio",
+                     "Do not wake the XMA decoder thread after a kick that was already decoded on "
+                     "the calling thread");
+ REXCVAR_DEFINE_BOOL(ffmpeg_verbose, false, "Audio", "Verbose FFmpeg output (debug and above)");
+diff --git a/src/core/timer_queue.cpp b/src/core/timer_queue.cpp
+index 96c4da39..cb37159b 100644
+--- a/src/core/timer_queue.cpp
++++ b/src/core/timer_queue.cpp
+@@ -35,7 +35,7 @@
+ #include <ctime>
+ #endif
+ 
+-REXCVAR_DEFINE_BOOL(timer_queue_sleep, false, "Kernel",
++REXCVAR_DEFINE_BOOL(timer_queue_sleep, true, "Kernel",
+                     "The timer thread sleeps until the next timer is due or a new one is queued, "
+                     "instead of spinning, yielding and polling every millisecond (Linux, Android)");
+ 
+diff --git a/src/graphics/command_processor.cpp b/src/graphics/command_processor.cpp
+index ca271260..8a332995 100644
+--- a/src/graphics/command_processor.cpp
++++ b/src/graphics/command_processor.cpp
+@@ -61,7 +61,7 @@ REXCVAR_DEFINE_UINT32(gpu_wait_reg_mem_sleep_us, 0, "GPU",
+ REXCVAR_DEFINE_BOOL(gpu_command_wait_untimed, true, "GPU",
+                     "The GPU command thread waits for new commands without a timeout (no "
+                     "clock reads; woken by write pointer updates, CallInThread, Shutdown).");
+-REXCVAR_DEFINE_BOOL(gpu_command_wait_no_poll, false, "GPU",
++REXCVAR_DEFINE_BOOL(gpu_command_wait_no_poll, true, "GPU",
+                     "The GPU command thread sleeps until new commands arrive (at most 100 ms) "
+                     "instead of waking every millisecond to look for user callbacks");
+ REXCVAR_DEFINE_UINT32(gpu_command_wait_spin_count, 0, "GPU",
+-- 
+2.56.1.windows.2
+
