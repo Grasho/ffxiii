@@ -5,7 +5,7 @@ Fantasy XIII into a native arm64 Android app, built by you from your own discs.
 The target device is the AYN Thor Pro/Max.
 
 **Status: early development.** The opening chapter plays on an AYN Thor at a mostly
-steady 30 FPS, with sound and saves. There is nothing to download and install: you
+steady 30 FPS, with sound and saves. 60 FPS is an experimental option and runs hotter. There is nothing to download and install: you
 build it yourself.
 
 This project is not affiliated with or endorsed by Square Enix or Microsoft.
@@ -20,8 +20,8 @@ Final Fantasy and Xbox 360 are trademarks of their owners.
 - An arm64 Android device (Android 8.0 or newer is the build minimum; this says
   nothing about which devices can run the game well).
 
-[docs/building.md](docs/building.md) describes the build. Parts of it are still untested
-and are marked there.
+[docs/building.md](docs/building.md) describes the build. It has been
+followed on one PC only.
 
 ## What is not in this repository
 
@@ -36,6 +36,8 @@ Before pushing, run the check (or install it as a pre-push hook):
 ## Known problems
 
 - Short frame drops, mostly when an area loads or a battle starts or ends.
+- The prerendered movies stay at 30 FPS and look softer than play: on the disc they are
+  1024x576 at 30 FPS.
 - Only the opening chapter has been played so far, so expect more.
 
 ## Licence

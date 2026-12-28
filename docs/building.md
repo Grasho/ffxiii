@@ -1,7 +1,7 @@
 # Building and running
 
-**Status: the Android steps have not been run yet** (no Android SDK or NDK on the build
-PC, no device check). Treat them as untested.
+**Status:** built this way on one Windows 11 PC and played on one AYN Thor. The steps have
+not been repeated on a clean PC, so something may be missing.
 
 Windows 10 or 11. Keep your disc images and the game data outside the repository.
 Commands are run from the repository root in a Command Prompt.
@@ -68,5 +68,5 @@ details before attaching them to an issue.
 
 | Check | Result |
 |---|---|
-| Title screen appears | not tested |
-| First battle, frame rate | not tested |
+| Title screen appears | yes (AYN Thor) |
+| First battle, frame rate | 30, or close to 60 with the 60 option (AYN Thor) |

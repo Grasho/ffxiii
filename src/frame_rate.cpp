@@ -40,7 +40,7 @@ REXCVAR_DEFINE_INT32(ffxiii_fps_load_budget_us, 3000, "Game",
 REXCVAR_DEFINE_BOOL(ffxiii_fps_ik_step, true, "Game",
                     "At 60: step the characters' look-at and foot placement by the real frame time");
 // The movies are 1024x576 and compressed. Sharpening after the upscale brings out the compression too.
-REXCVAR_DEFINE_DOUBLE(ffxiii_movie_sharpness_reduction, -1.0, "Game",
+REXCVAR_DEFINE_DOUBLE(ffxiii_movie_sharpness_reduction, 2.0, "Game",
                       "While a prerendered movie plays: FSR sharpness reduction in stops, 0 (sharpest) "
                       "to 2 (-1: as in play)")
     .range(-1.0, 2.0);
