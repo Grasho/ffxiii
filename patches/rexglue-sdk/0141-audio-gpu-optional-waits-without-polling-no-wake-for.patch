@@ -1,5 +1,5 @@
 From 2f9cccc3a1f9f4fbed06b59632366e9ebfd36b19 Mon Sep 17 00:00:00 2001
-From: Grasho <noreply@xiii-droid.invalid>
+From: xiii-droid <noreply@xiii-droid.invalid>
 Date: Mon, 28 Dec 2026 13:45:42 -0500
 Subject: [PATCH] audio, gpu: optional waits without polling, no wake for
  finished XMA kicks

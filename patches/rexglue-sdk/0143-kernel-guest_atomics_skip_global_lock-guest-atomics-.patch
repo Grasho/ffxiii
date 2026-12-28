@@ -1,0 +1,213 @@
+From 19057de92010bd5f125930c12e9cafacb743ce75 Mon Sep 17 00:00:00 2001
+From: xiii-droid <noreply@xiii-droid.invalid>
+Date: Mon, 28 Dec 2026 15:18:12 -0500
+Subject: [PATCH] kernel: guest_atomics_skip_global_lock, guest atomics without
+ the global lock
+
+Guest code disables interrupts around every lwarx/stwcx. pair, and each such
+section took the process-wide mutex. In a profile at 60 FPS that was 12 percent
+of a core, most of it in the four effect workers. Where each section is one
+pair the host atomic is enough. The setting is off by default. The interrupt
+state is now per thread, so reading it takes no lock.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ include/rex/thread/mutex.h                 |  2 ++
+ resources/templates/codegen/pch_h.inja     | 26 ++++++++--------------
+ resources/templates/test/ppc_config_h.inja | 26 ++++++++--------------
+ src/core/mutex.cpp                         | 20 +++++++++++++++++
+ tests/unit/core/interrupt_lock_test.cpp    | 26 ++++++++++++++++++++++
+ 5 files changed, 66 insertions(+), 34 deletions(-)
+
+diff --git a/include/rex/thread/mutex.h b/include/rex/thread/mutex.h
+index 60dd2305..7fb69ad4 100644
+--- a/include/rex/thread/mutex.h
++++ b/include/rex/thread/mutex.h
+@@ -64,6 +64,8 @@ class global_critical_region {
+   static void LeaveInterrupt();
+   static void GuestLock();
+   static void GuestUnlock();
++  // Whether this thread is inside a guest disabled section.
++  static bool GuestLocked();
+   // Call wherever a handler could be waiting on a guest spin lock. The spin lock's owner may
+   // itself need this lock, so a handler that keeps coming back here lets go of it for a moment.
+   static void InterruptSpinPoint();
+diff --git a/resources/templates/codegen/pch_h.inja b/resources/templates/codegen/pch_h.inja
+index fed6c93b..34f68215 100644
+--- a/resources/templates/codegen/pch_h.inja
++++ b/resources/templates/codegen/pch_h.inja
+@@ -310,26 +310,18 @@ inline void ppc_trap(PPCContext& ctx, u8* base, u16 trap_type) {
+ // Interrupt Locks
+ //=============================================================================
+ 
+-inline std::atomic<i32>& ppc_global_lock_count_() {
+-  static std::atomic<i32> count{0};
+-  return count;
+-}
+-
+-#define REX_CHECK_GLOBAL_LOCK()                                        \
+-  ([&]() -> u64 {                                                      \
+-    auto lock_ = rex::thread::global_critical_region::AcquireDirect(); \
+-    return ppc_global_lock_count_().load() ? 0 : 0x8000;               \
++// The statement structure is what a clang profile is matched by: keep it when editing these.
++#define REX_CHECK_GLOBAL_LOCK()                                                  \
++  ([&]() -> u64 {                                                                \
++    return rex::thread::global_critical_region::GuestLocked() ? 0 : 0x8000;      \
+   }())
+ 
+-#define REX_ENTER_GLOBAL_LOCK()                          \
+-  do {                                                   \
++#define REX_ENTER_GLOBAL_LOCK()                        \
++  do {                                                 \
+     rex::thread::global_critical_region::GuestLock();  \
+-    ppc_global_lock_count_().fetch_add(1);               \
+   } while (0)
+ 
+-#define REX_LEAVE_GLOBAL_LOCK()                                                           \
+-  do {                                                                                    \
+-    auto old_count_ = ppc_global_lock_count_().fetch_sub(1);                              \
+-    assert(old_count_ >= 1 && "LeaveGlobalLock called without matching EnterGlobalLock"); \
+-    rex::thread::global_critical_region::GuestUnlock();                                 \
++#define REX_LEAVE_GLOBAL_LOCK()                          \
++  do {                                                   \
++    rex::thread::global_critical_region::GuestUnlock();  \
+   } while (0)
+diff --git a/resources/templates/test/ppc_config_h.inja b/resources/templates/test/ppc_config_h.inja
+index 0ae4e7a2..c96c1343 100644
+--- a/resources/templates/test/ppc_config_h.inja
++++ b/resources/templates/test/ppc_config_h.inja
+@@ -167,27 +167,19 @@ inline void ppc_trap(PPCContext& ctx, u8* base, u16 trap_type) {
+ // Interrupt Locks
+ //=============================================================================
+ 
+-inline std::atomic<i32>& ppc_global_lock_count_() {
+-  static std::atomic<i32> count{0};
+-  return count;
+-}
+-
+-#define REX_CHECK_GLOBAL_LOCK()                                        \
+-  ([&]() -> u64 {                                                      \
+-    auto lock_ = rex::thread::global_critical_region::AcquireDirect(); \
+-    return ppc_global_lock_count_().load() ? 0 : 0x8000;               \
++// The statement structure is what a clang profile is matched by: keep it when editing these.
++#define REX_CHECK_GLOBAL_LOCK()                                                  \
++  ([&]() -> u64 {                                                                \
++    return rex::thread::global_critical_region::GuestLocked() ? 0 : 0x8000;      \
+   }())
+ 
+-#define REX_ENTER_GLOBAL_LOCK()                          \
+-  do {                                                   \
++#define REX_ENTER_GLOBAL_LOCK()                        \
++  do {                                                 \
+     rex::thread::global_critical_region::GuestLock();  \
+-    ppc_global_lock_count_().fetch_add(1);               \
+   } while (0)
+ 
+-#define REX_LEAVE_GLOBAL_LOCK()                                                           \
+-  do {                                                                                    \
+-    auto old_count_ = ppc_global_lock_count_().fetch_sub(1);                              \
+-    assert(old_count_ >= 1 && "LeaveGlobalLock called without matching EnterGlobalLock"); \
+-    rex::thread::global_critical_region::GuestUnlock();                                 \
++#define REX_LEAVE_GLOBAL_LOCK()                          \
++  do {                                                   \
++    rex::thread::global_critical_region::GuestUnlock();  \
+   } while (0)
+ 
+diff --git a/src/core/mutex.cpp b/src/core/mutex.cpp
+index d4cb7c29..e4916373 100644
+--- a/src/core/mutex.cpp
++++ b/src/core/mutex.cpp
+@@ -13,13 +13,21 @@
+ #include <cstdint>
+ #include <thread>
+ 
++#include <rex/cvar.h>
+ #include <rex/thread/mutex.h>
+ 
++REXCVAR_DEFINE_BOOL(guest_atomics_skip_global_lock, false, "Kernel",
++                    "Guest code that disables interrupts does not take the global lock. Only for "
++                    "titles whose disabled sections each hold a single lwarx/stwcx. pair: that is "
++                    "one host atomic and needs no lock");
++
+ namespace rex::thread {
+ 
+ namespace {
+ thread_local int t_interrupts = 0;
+ thread_local int t_guest_locks = 0;
++// Sections entered without the lock. Counted, so that the setting can change inside one.
++thread_local int t_guest_unlocked_sections = 0;
+ thread_local uint32_t t_spin_points = 0;
+ // Far more than a handler that isn't waiting for anything goes through.
+ constexpr uint32_t kSpinPointsBeforeYield = 64;
+@@ -43,15 +51,27 @@ void global_critical_region::LeaveInterrupt() {
+ 
+ void global_critical_region::GuestLock() {
+   InterruptSpinPoint();
++  if (REXCVAR_GET(guest_atomics_skip_global_lock)) {
++    ++t_guest_unlocked_sections;
++    return;
++  }
+   mutex().lock();
+   ++t_guest_locks;
+ }
+ 
+ void global_critical_region::GuestUnlock() {
++  if (t_guest_unlocked_sections > 0) {
++    --t_guest_unlocked_sections;
++    return;
++  }
+   --t_guest_locks;
+   mutex().unlock();
+ }
+ 
++bool global_critical_region::GuestLocked() {
++  return t_guest_locks > 0 || t_guest_unlocked_sections > 0;
++}
++
+ void global_critical_region::InterruptSpinPoint() {
+   // Only when the lock is held once, for the handler itself: inside a guest disabled section
+   // it must stay held.
+diff --git a/tests/unit/core/interrupt_lock_test.cpp b/tests/unit/core/interrupt_lock_test.cpp
+index b0e36387..5e4fd328 100644
+--- a/tests/unit/core/interrupt_lock_test.cpp
++++ b/tests/unit/core/interrupt_lock_test.cpp
+@@ -7,6 +7,7 @@
+ 
+ #include <catch2/catch_test_macros.hpp>
+ 
++#include <rex/cvar.h>
+ #include <rex/thread/mutex.h>
+ 
+ using rex::thread::global_critical_region;
+@@ -72,3 +73,28 @@ TEST_CASE("a handler keeps the lock inside its own disabled section", "[thread][
+   global_critical_region::LeaveInterrupt();
+   CHECK(other.wait_for(2s) == std::future_status::ready);
+ }
++
++TEST_CASE("disabled sections without the lock stay balanced", "[thread][interrupt]") {
++  auto handler_runs = [] {
++    auto handler = std::async(std::launch::async, [] {
++      global_critical_region::EnterInterrupt();
++      global_critical_region::LeaveInterrupt();
++    });
++    return handler.wait_for(2s) == std::future_status::ready;
++  };
++  REQUIRE(rex::cvar::SetFlagByName("guest_atomics_skip_global_lock", "true"));
++  CHECK_FALSE(global_critical_region::GuestLocked());
++  global_critical_region::GuestLock();
++  CHECK(global_critical_region::GuestLocked());
++  CHECK(handler_runs());
++  // The setting changes inside a section, in both directions.
++  REQUIRE(rex::cvar::SetFlagByName("guest_atomics_skip_global_lock", "false"));
++  global_critical_region::GuestUnlock();
++  CHECK_FALSE(global_critical_region::GuestLocked());
++  global_critical_region::GuestLock();
++  REQUIRE(rex::cvar::SetFlagByName("guest_atomics_skip_global_lock", "true"));
++  global_critical_region::GuestUnlock();
++  CHECK_FALSE(global_critical_region::GuestLocked());
++  CHECK(handler_runs());
++  REQUIRE(rex::cvar::SetFlagByName("guest_atomics_skip_global_lock", "false"));
++}
+-- 
+2.56.1.windows.2
+
