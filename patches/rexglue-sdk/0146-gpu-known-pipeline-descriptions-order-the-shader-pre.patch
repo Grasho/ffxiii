@@ -1,0 +1,52 @@
+From a9dacb1b10e239cb2053746b2f19656b3febb91e Mon Sep 17 00:00:00 2001
+From: xiii-droid <noreply@xiii-droid.invalid>
+Date: Mon, 28 Dec 2026 20:29:16 -0500
+Subject: [PATCH 146/147] gpu: known pipeline descriptions order the shader
+ precompile
+
+The app can put <title>.fbo.vk.seed next to the pipeline storage. Its descriptions set the order and the vertex variants, and are not created at the start.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/graphics/vulkan/pipeline_cache.cpp | 25 +++++++++++++++++++++++++
+ 1 file changed, 25 insertions(+)
+
+diff --git a/src/graphics/vulkan/pipeline_cache.cpp b/src/graphics/vulkan/pipeline_cache.cpp
+index 38669d6a..9e83684f 100644
+--- a/src/graphics/vulkan/pipeline_cache.cpp
++++ b/src/graphics/vulkan/pipeline_cache.cpp
+@@ -1121,6 +1121,31 @@ void VulkanPipelineCache::InitializeShaderStorage(const std::filesystem::path& c
+ 
+   if (uses_pipeline_libraries_ && !precompile_pixel_shaders_.empty() &&
+       !pixel_shader_meta_.empty()) {
++    // Pipelines the app knows the game draws with (same format as the pipeline storage). They only
++    // set what is prepared first and which vertex variants; they are not created, because creating
++    // the stored ones above holds the start until they are done.
++    if (FILE* file = rex::filesystem::OpenFile(
++            shader_storage_shareable_root /
++                fmt::format("{:08X}.{}.vk.seed", title_id,
++                            edram_fragment_shader_interlock ? "fsi" : "fbo"),
++            "rb")) {
++      const size_t stored_count = pipeline_stored_descriptions.size();
++      if (fread(&pipeline_storage_file_header, sizeof(pipeline_storage_file_header), 1, file) &&
++          pipeline_storage_file_header.magic == pipeline_storage_magic &&
++          pipeline_storage_file_header.magic_api == pipeline_storage_magic_api &&
++          pipeline_storage_file_header.version_swapped == pipeline_storage_version_swapped) {
++        PipelineStoredDescription seed;
++        while (fread(&seed, sizeof(seed), 1, file) &&
++               XXH3_64bits(&seed.description, sizeof(seed.description)) == seed.description_hash) {
++          if (ArePipelineRequirementsMet(seed.description)) {
++            pipeline_stored_descriptions.push_back(seed);
++          }
++        }
++      }
++      fclose(file);
++      REXGPU_INFO("VulkanPipelineCache: {} known pipeline descriptions order the precompile",
++                  pipeline_stored_descriptions.size() - stored_count);
++    }
+     // Pixel shaders used in play first, in first-use order (the stored pipelines): on the Thor
+     // ~540 of the 7,375 scanned shaders, ~25 s of the ~350 s precompile.
+     std::unordered_map<uint64_t, uint32_t> used_rank;
+-- 
+2.56.1.windows.2
+

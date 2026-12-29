@@ -14,6 +14,7 @@
 
 #include "live_tune.h"
 #include "movies.h"
+#include "shader_seed.h"
 #include "thread_cores.h"
 
 class FfxiiiApp : public rex::ReXApp {
@@ -51,6 +52,14 @@ class FfxiiiApp : public rex::ReXApp {
       input->SetDeviceAssignment(std::make_unique<rex::input::SharedAssignment>());
     }
   }
+
+#if defined(__ANDROID__)
+  // The executable is loaded and the SDK opens the shader storage right after this.
+  void OnPreLaunchModule() override {
+    xiii::SeedShaderStorage(game_data_root(), cache_root(), 0x535107E4,
+                            runtime()->virtual_membase() + REX_IMAGE_BASE, REX_IMAGE_SIZE);
+  }
+#endif
 
  private:
   // On the UI thread. Through the setting, not the presenter's config object: parts of that
