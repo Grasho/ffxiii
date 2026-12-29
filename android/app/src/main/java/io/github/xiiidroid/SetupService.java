@@ -121,7 +121,10 @@ public final class SetupService extends Service {
             String problem = GameCheck.problem(game);
             if (problem == null) Discs.release(this);
             end = problem == null ? new State(Stage.DONE, 1, 0, 0, null, false) : failed(problem, true);
-        } catch (DiscImage.BadDisc | java.io.FileNotFoundException e) {
+        } catch (DiscMissing e) {
+            Log.w("xiii", "setup", e);
+            end = failed(e.getMessage(), true);
+        } catch (DiscImage.BadDisc e) {
             Log.w("xiii", "setup", e);
             end = failed(getString(R.string.setup_disc_failed, e.getMessage()), true);
         } catch (GameBuild.Failed | NoSpace e) {
@@ -148,6 +151,11 @@ public final class SetupService extends Service {
         return new State(Stage.FAILED, state.fraction, state.done, state.total, problem, discs);
     }
 
+    /** A disc file is not where it was: choosing it again is all that is needed. */
+    private static final class DiscMissing extends IOException {
+        DiscMissing(String message, Throwable cause) { super(message, cause); }
+    }
+
     private static final class NoSpace extends IOException {
         NoSpace(String message) { super(message); }
     }
@@ -168,12 +176,11 @@ public final class SetupService extends Service {
             DiscImage[] images = new DiscImage[discs.length];
             for (int i = 0; i < discs.length; ++i) {
                 Uri uri = Discs.chosen(this, i + 1);
-                if (uri == null) throw new java.io.FileNotFoundException("disc " + (i + 1));
+                if (uri == null) throw new DiscMissing(getString(R.string.setup_disc_moved, i + 1), null);
                 try {
                     discs[i] = new Discs.Opened(this, uri);
                 } catch (java.io.FileNotFoundException e) {
-                    Log.w("xiii", "disc " + (i + 1), e);
-                    throw new java.io.FileNotFoundException("the file of disc " + (i + 1) + " was moved or cannot be opened");
+                    throw new DiscMissing(getString(R.string.setup_disc_moved, i + 1), e);
                 }
                 images[i] = discs[i].image;
                 if (!images[i].isSupported() || images[i].number != i + 1) throw new DiscImage.BadDisc("disc " + (i + 1));
