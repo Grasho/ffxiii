@@ -1,0 +1,86 @@
+package io.github.xiiidroid;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * What the second screen shows, read from the text that src/companion.cpp writes: one thing per
+ * line, its parts separated by tabs. What the game does not tell is missing and is not drawn.
+ * <pre>
+ * mode      battle | field
+ * enemy     name, health, full health, chain (percent), stagger point (percent), 1 while staggered
+ * element   name, weak | normal | resists | immune | absorbs | unknown
+ * paradigm  number, name, roles separated by commas, 1 for the one in use
+ * member    name, health, full health
+ * shift     1 when a tap can change the paradigm
+ * area      name
+ * objective text
+ * </pre>
+ */
+final class CompanionState {
+    enum Mode { NONE, BATTLE, FIELD }
+
+    record Bar(String name, long now, long full) {
+        float part() {
+            return full <= 0 ? 0 : Math.max(0f, Math.min(1f, (float) now / full));
+        }
+    }
+
+    record Enemy(Bar health, float chain, float stagger, boolean staggered) {}
+
+    record Element(String name, String effect) {}
+
+    record Paradigm(int number, String name, List<String> roles, boolean active) {}
+
+    final Mode mode;
+    final Enemy enemy;
+    final List<Element> elements = new ArrayList<>();
+    final List<Paradigm> paradigms = new ArrayList<>();
+    final List<Bar> party = new ArrayList<>();
+    final boolean canShift;
+    final String area;
+    final String objective;
+    private final String source;
+
+    static CompanionState parse(String text) {
+        return new CompanionState(text == null ? "" : text);
+    }
+
+    private CompanionState(String text) {
+        source = text;
+        Mode mode = Mode.NONE;
+        Enemy enemy = null;
+        boolean canShift = false;
+        String area = null, objective = null;
+        for (String line : text.split("\n")) {
+            String[] part = line.split("\t", -1);
+            // A line that does not make sense is left out, not shown wrong.
+            try {
+                switch (part[0]) {
+                    case "mode" -> mode = part[1].equals("battle") ? Mode.BATTLE : part[1].equals("field") ? Mode.FIELD : Mode.NONE;
+                    case "enemy" -> enemy = new Enemy(new Bar(part[1], Long.parseLong(part[2]), Long.parseLong(part[3])),
+                        Float.parseFloat(part[4]), Float.parseFloat(part[5]), part[6].equals("1"));
+                    case "element" -> elements.add(new Element(part[1], part[2]));
+                    case "paradigm" -> paradigms.add(new Paradigm(Integer.parseInt(part[1]), part[2],
+                        List.of(part[3].split(",")), part[4].equals("1")));
+                    case "member" -> party.add(new Bar(part[1], Long.parseLong(part[2]), Long.parseLong(part[3])));
+                    case "shift" -> canShift = part[1].equals("1");
+                    case "area" -> area = part[1];
+                    case "objective" -> objective = part[1];
+                    default -> { }
+                }
+            } catch (ArrayIndexOutOfBoundsException | NumberFormatException ignored) {
+                // Next line.
+            }
+        }
+        this.mode = mode;
+        this.enemy = enemy;
+        this.canShift = canShift;
+        this.area = area;
+        this.objective = objective;
+    }
+
+    boolean same(CompanionState other) {
+        return other != null && source.equals(other.source);
+    }
+}

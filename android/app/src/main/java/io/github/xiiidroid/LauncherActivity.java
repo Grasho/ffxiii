@@ -106,15 +106,21 @@ public final class LauncherActivity extends ScreenActivity {
         column.setClipToPadding(false);
         column.setPadding(dp(8), dp(8), dp(8), dp(8));
 
+        boolean two = SecondScreen.available(this);
+        // The extra button needs room: on a low screen the title and the gaps give some up.
+        boolean low = two && getResources().getConfiguration().screenHeightDp < 400;
+        int gap = low ? 8 : 12;
+
         LinearLayout heading = new LinearLayout(this);
         heading.setOrientation(LinearLayout.VERTICAL);
         ImageView name = new ImageView(this);
         name.setImageResource(R.drawable.title);
         name.setContentDescription(getString(R.string.title));
-        heading.addView(name, new LinearLayout.LayoutParams(WRAP, WRAP));
+        name.setAdjustViewBounds(true);
+        heading.addView(name, new LinearLayout.LayoutParams(WRAP, low ? dp(58) : WRAP));
         TextView subtitle = text(R.string.subtitle, 14.5f, Shapes.SOFT_TEXT);
         subtitle.setLetterSpacing(.66f);
-        subtitle.setPadding(dp(3), dp(7), 0, dp(22));
+        subtitle.setPadding(dp(3), dp(low ? 4 : 7), 0, dp(low ? 10 : 22));
         heading.addView(subtitle);
         title = heading;
         column.addView(heading);
@@ -126,18 +132,31 @@ public final class LauncherActivity extends ScreenActivity {
         start.setFocusableInTouchMode(true);
         column.addView(start, row(54, 0));
         options = button(R.string.options, 14, false, v -> openPanel(true));
-        column.addView(options, row(42, 12));
+        column.addView(options, row(42, gap));
+        if (two) {
+            Button dual = button(0, 14, false, null);
+            dual.setText(dualLabel());
+            dual.setOnClickListener(v -> {
+                StartPicture.preferences(this).edit().putBoolean(SecondScreen.KEY, !SecondScreen.wanted(this)).apply();
+                dual.setText(dualLabel());
+            });
+            column.addView(dual, row(42, gap));
+        }
 
         status = text(R.string.game_ok, 13, Shapes.TEXT);
         status.setCompoundDrawablePadding(dp(8));
         LinearLayout.LayoutParams under = new LinearLayout.LayoutParams(WRAP, WRAP);
-        under.topMargin = dp(12);
+        under.topMargin = dp(gap);
         column.addView(status, under);
         notice = text(R.string.unofficial, 10, Shapes.SOFT_TEXT);
         LinearLayout.LayoutParams last = new LinearLayout.LayoutParams(WRAP, WRAP);
         last.topMargin = dp(4);
         column.addView(notice, last);
         return column;
+    }
+
+    private int dualLabel() {
+        return SecondScreen.wanted(this) ? R.string.dual_on : R.string.dual_off;
     }
 
     private View buildPanel() {

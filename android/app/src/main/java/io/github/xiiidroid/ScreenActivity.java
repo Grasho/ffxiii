@@ -32,7 +32,7 @@ abstract class ScreenActivity extends Activity {
 
     final Button button(int label, float sizeSp, boolean main, View.OnClickListener action) {
         Button view = new Button(this);
-        view.setText(label);
+        if (label != 0) view.setText(label);
         view.setAllCaps(false);
         view.setTextSize(sizeSp);
         view.setLetterSpacing(.1f);

@@ -7,6 +7,8 @@
     <string name="game_ok">Game data found</string>
     <string name="start">PRESS START</string>
     <string name="options">Options</string>
+    <string name="dual_on">Dual Screen: On</string>
+    <string name="dual_off">Dual Screen: Off</string>
     <string name="back">Done</string>
     <string name="picture_title">Start screen picture</string>
     <string name="picture_choose">Choose your own picture</string>

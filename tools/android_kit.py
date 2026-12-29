@@ -62,7 +62,7 @@ TOOLS = {  # in the packages -> in the APK
 }
 RESOURCE = "lib/clang/21/"
 ASSETS = b.REPO / "android" / "app" / "src" / "main" / "assets"
-HOOK_SOURCES = ("main", "boot_fixes", "effect_sync", "frame_rate", "game_locks", "gpu_wait",
+HOOK_SOURCES = ("main", "boot_fixes", "companion", "effect_sync", "frame_rate", "game_locks", "gpu_wait",
                 "job_system", "shader_seed", "thread_cores", "trace")
 STUBS = ("libandroid.so", "libc.so", "libdl.so", "liblog.so", "libm.so")
 # SDK headers the generated code never reaches.

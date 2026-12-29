@@ -17,6 +17,15 @@ public final class RuntimeActivity extends SDLActivity {
     /** Points the runtime's Vulkan loader at a driver (android/native/driver_loader.cpp). */
     private static native boolean nativeLoadDriver(String hookDir, String driverDir, String library);
 
+    /** What the second screen shows, as CompanionState reads it (src/companion.cpp). */
+    private static native String nativeCompanionState();
+
+    /** Asks the game to shift to a paradigm of the deck. */
+    private static native void nativeCompanionShift(int paradigm);
+
+    /** Null unless the player turned Dual Screen on. */
+    private SecondScreen secondScreen;
+
     /** The game started with the player's own driver, and it is not known yet whether that works. */
     private volatile boolean tryingDriver;
 
@@ -26,6 +35,37 @@ public final class RuntimeActivity extends SDLActivity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         hideSystemBars();
+        if (SecondScreen.wanted(this)) secondScreen = new SecondScreen(this, new Companion());
+    }
+
+    private final class Companion implements SecondScreen.CompanionSource {
+        /** For trying out the pictures: shown instead of the game's state while it exists. */
+        private final File example = new File(Logs.root(RuntimeActivity.this), "companion.txt");
+
+        @Override
+        public String read() {
+            try {
+                if (example.isFile()) return new String(java.nio.file.Files.readAllBytes(example.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+                return nativeCompanionState();
+            } catch (java.io.IOException | UnsatisfiedLinkError e) {
+                return null;  // The game's library is not loaded yet.
+            }
+        }
+
+        @Override
+        public void shift(int paradigm) {
+            try {
+                nativeCompanionShift(paradigm);
+            } catch (UnsatisfiedLinkError e) {
+                Log.w("xiii", "no paradigm shift", e);
+            }
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (secondScreen != null) secondScreen.resume();
     }
 
     @Override
@@ -100,6 +140,7 @@ public final class RuntimeActivity extends SDLActivity {
     protected void onPause() {
         // The player leaves the game: it did not crash.
         driverWorks();
+        if (secondScreen != null) secondScreen.pause();
         super.onPause();
     }
 

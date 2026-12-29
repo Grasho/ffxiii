@@ -12,6 +12,7 @@
 #include <rex/system/interfaces/graphics.h>
 #include <rex/ui/presenter.h>
 
+#include "companion.h"
 #include "live_tune.h"
 #include "movies.h"
 #include "shader_seed.h"
@@ -56,6 +57,7 @@ class FfxiiiApp : public rex::ReXApp {
 #if defined(__ANDROID__)
   // The executable is loaded and the SDK opens the shader storage right after this.
   void OnPreLaunchModule() override {
+    xiii::SetCompanionMemory(runtime()->virtual_membase());
     xiii::SeedShaderStorage(game_data_root(), cache_root(), 0x535107E4,
                             runtime()->virtual_membase() + REX_IMAGE_BASE, REX_IMAGE_SIZE);
   }

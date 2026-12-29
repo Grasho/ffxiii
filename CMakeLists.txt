@@ -17,7 +17,7 @@ if(ANDROID)
     # The baseline for both supported devices (Snapdragon 8 Gen 2); empty keeps the SDK's ARMv8.0.
     set(XIII_ANDROID_MARCH "armv8.2-a+lse+rcpc+dotprod+fp16" CACHE STRING "-march for Android")
     # SDLActivity loads libmain.so and calls its SDL_main.
-    add_library(ffxiii SHARED src/main.cpp src/boot_fixes.cpp src/effect_sync.cpp src/frame_rate.cpp src/game_locks.cpp src/gpu_wait.cpp src/job_system.cpp src/shader_seed.cpp src/thread_cores.cpp src/trace.cpp)
+    add_library(ffxiii SHARED src/main.cpp src/boot_fixes.cpp src/companion.cpp src/effect_sync.cpp src/frame_rate.cpp src/game_locks.cpp src/gpu_wait.cpp src/job_system.cpp src/shader_seed.cpp src/thread_cores.cpp src/trace.cpp)
     set_target_properties(ffxiii PROPERTIES OUTPUT_NAME main PREFIX "lib")
     set(xiii_shader_list ${CMAKE_CURRENT_SOURCE_DIR}/src/shader_list.dat)
     set_source_files_properties(src/shader_seed.cpp PROPERTIES
