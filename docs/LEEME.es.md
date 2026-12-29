@@ -1,0 +1,77 @@
+# XIII Droid en español
+
+[English](../README.md)
+
+Juega a **Final Fantasy XIII** (Xbox 360) en tu consola portátil Android a **60 FPS**. Funciona como
+una aplicación nativa, no en un emulador.
+
+### [Descargar la aplicación](https://github.com/Grasho/ffxiii/releases)
+
+**No se incluye ningún archivo del juego.** Necesitas tu propia copia de los tres discos.
+
+La aplicación está en inglés. El juego también: la única edición compatible trae solo los textos y
+las voces en inglés.
+
+## Instalación
+
+1. Copia los tres archivos de tus discos (`.iso`) a tu dispositivo.
+2. Descarga `xiii-droid.apk` desde el enlace de arriba e instálalo.
+3. Abre **XIII Droid**, pulsa **Choose disc files** (elegir los archivos de los discos) y selecciona
+   los tres.
+4. Espera mientras se prepara el juego. Tarda unos 4 minutos en la AYN Thor, más el tiempo de copiar
+   los discos. Mantén el dispositivo enchufado.
+5. Pulsa **PRESS START** y a jugar.
+
+La preparación se hace una sola vez. No necesitas un PC.
+
+## Qué necesitas
+
+- Un dispositivo con chip **Snapdragon** y Android 8 o posterior. Por ahora solo se ha probado en la
+  **AYN Thor**; en otros puede funcionar o no.
+- Tus **tres discos en archivos `.iso`**. Si están en `.zip`, `.7z` o `.rar`, descomprímelos antes.
+- Unos **17 GB libres**, además de los `.iso`. Puedes borrar los `.iso` después de la preparación.
+
+## Conviene saber
+
+- **Es una versión temprana.** Solo se ha jugado el capítulo inicial. Allí funcionan los vídeos, los
+  combates y las partidas guardadas.
+- **Puede calentarse.** Si se calienta demasiado o la batería dura poco, elige 30 FPS en **Options**
+  (opciones) o limita el procesador con una aplicación como
+  [ClusterTune](https://github.com/AurelioB/ClusterTune).
+- **Actualizaciones:** instala la versión nueva encima de la anterior. Tus partidas se conservan.
+- **No desinstales la aplicación sin una copia de seguridad.** Podrías perder tus partidas. Están en
+  `Android/data/io.github.xiiidroid/files/user`.
+
+## Problemas conocidos
+
+- Puede haber tirones breves la primera vez que llegas a una zona nueva.
+- Algunas cuerdas y estandartes parpadean.
+- Alguna vez se ha oído un fallo de sonido breve. Aún no se conoce la causa.
+- Los vídeos van a 30 FPS y se ven menos nítidos que el juego. Así vienen en el disco.
+
+## Próximamente
+
+- **Pantalla inferior:** uso de la segunda pantalla en consolas de dos pantallas como la AYN Thor.
+  Está previsto, todavía no está en la aplicación y no tiene fecha.
+
+## Ayuda
+
+| Problema | Prueba esto |
+|---|---|
+| "... is not a disc of this game" (no es un disco de este juego) | Elige los propios archivos `.iso`, no un archivo comprimido. |
+| "Different release, will not work" (otra edición, no funcionará) | Tus discos son de otra edición. Mira los números de abajo. |
+| La preparación se detiene | Pulsa **Try again** (reintentar). Continúa donde se quedó. |
+| La imagen se ve mal | **Options > Graphics driver** (controlador gráfico): prueba el otro. |
+| Se cierra o se bloquea | [Abre un aviso](https://github.com/Grasho/ffxiii/issues), en español si quieres. Di qué dispositivo tienes y qué estabas haciendo. Nunca adjuntes archivos del juego. |
+
+## Qué discos funcionan
+
+Por ahora, solo esta edición. Los tres discos tienen el Title ID `535107E4`.
+
+| Disco | Media ID |
+|---|---|
+| 1 | `602A3E5A` |
+| 2 | `40E764B6` |
+| 3 | `0FE8E2F9` |
+
+Proyecto no oficial, sin relación con Square Enix ni Microsoft.

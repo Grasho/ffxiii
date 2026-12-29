@@ -3,7 +3,11 @@
 Play **Final Fantasy XIII** (Xbox 360) on your Android handheld at **60 FPS**. It runs as a native
 app, not in an emulator.
 
+Other languages: [Español](docs/LEEME.es.md)
+
 ### [Download the app](https://github.com/Grasho/ffxiii/releases)
+
+[![Available on Recompa](https://recompa.app/badge-en.svg)](https://recompa.app/port/ffxiii-droid/)
 
 **No game files are included.** You need your own copy of all three discs.
 
@@ -41,6 +45,11 @@ The setup happens once. No PC is needed.
 - Some ropes and banners flicker.
 - A short sound glitch has been heard, rarely. The cause is not found yet.
 - Movies run at 30 FPS and look softer than the game. That is how they are on the disc.
+
+## Coming soon
+
+- **Bottom screen:** support for the second screen of dual-screen handhelds like the AYN Thor. It is
+  planned, not in the app yet, and has no date.
 
 ## Help
 

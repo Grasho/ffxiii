@@ -1,0 +1,25 @@
+{
+  "$schema": "https://recompa.app/schema/recompa.json",
+  "format": 1,
+  "name": "XIII Droid",
+  "game": "Final Fantasy XIII",
+  "original_platform": "xbox360",
+  "type": "recomp",
+  "upstream": "https://github.com/rexglue/rexglue-sdk",
+  "license": "GPL-3.0",
+  "description": "Plays the Xbox 360 version of Final Fantasy XIII as a native Android app at 60 FPS. The app sets the game up on the device from your own three discs. Early version: only the AYN Thor has been tested, and a Snapdragon chip is needed.",
+  "genres": ["adventure", "rpg"],
+  "dual_screen": false,
+  "asset_pattern": "(?i)^xiii-droid\\.apk$",
+  "assets": [
+    {
+      "id": "discs",
+      "label": "Your three Final Fantasy XIII discs (Xbox 360) as .iso files",
+      "accepted": [],
+      "manual": true,
+      "zip_ok": false,
+      "delivery": { "mode": "in_app_picker" },
+      "instructions_md": "1. Make an `.iso` file of each of your own three Xbox 360 discs and copy them to your device. Unpack them if they are zipped.\n2. Open XIII Droid, press **Choose disc files** and pick all three.\n3. Wait while the app sets up the game. This happens once and takes about 4 minutes on the AYN Thor, plus the time to copy the discs. Keep the device plugged in.\n\nYou need about 17 GB of free space besides the `.iso` files. You can delete those after the setup.\n\nOnly one release works: Title ID `535107E4`, with Media IDs `602A3E5A` (disc 1), `40E764B6` (disc 2) and `0FE8E2F9` (disc 3).\n"
+    }
+  ]
+}

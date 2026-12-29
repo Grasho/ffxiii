@@ -191,3 +191,10 @@ same key.
 
 For trying it out, `python -I tools\build_android.py sdk kit apk` makes a debug version. With
 `XIII_APP_ID` set to another name, it installs beside the normal app.
+
+## Publishing a version
+
+Attach two files to the GitHub release: the signed app, named exactly `xiii-droid.apk`, and
+[`recompa.json`](../recompa.json). [Recompa](https://recompa.app) reads its description and install
+steps from the `recompa.json` of the newest release, so keep that file in English and in step with
+the README. When the README changes, change the [Spanish guide](LEEME.es.md) too.
