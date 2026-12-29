@@ -1,0 +1,384 @@
+From 6d66f1816393ba4bbbf8a7ac81eff5426015d746 Mon Sep 17 00:00:00 2001
+From: xiii-droid <noreply@xiii-droid.invalid>
+Date: Mon, 28 Dec 2026 20:58:45 -0500
+Subject: [PATCH 148/150] gpu: precompile exactly the pixel shader libraries of
+ the known pipelines
+
+The boot precompile built one 1x library per pixel shader; the game draws at 2x
+and with texture sign classes, so almost none of them was ever linked. It now
+builds the variants the known pipelines use and then links those pipelines in
+the background. Setting vulkan_precompile_known_pipelines, on by default.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ include/rex/graphics/vulkan/pipeline_cache.h |  13 ++
+ src/graphics/vulkan/pipeline_cache.cpp       | 224 +++++++++++++++++--
+ 2 files changed, 213 insertions(+), 24 deletions(-)
+
+diff --git a/include/rex/graphics/vulkan/pipeline_cache.h b/include/rex/graphics/vulkan/pipeline_cache.h
+index aa1c508c..c0e7a656 100644
+--- a/include/rex/graphics/vulkan/pipeline_cache.h
++++ b/include/rex/graphics/vulkan/pipeline_cache.h
+@@ -556,6 +556,19 @@ class VulkanPipelineCache {
+   std::atomic<bool> precompile_shutdown_{false};
+   std::filesystem::path precompile_marker_path_;
+   void PrecompileThread();
++  // Known pipelines (the .vk.seed file, vulkan_precompile_known_pipelines): the exact fragment
++  // libraries by pixel shader hash, built by the precompile, and the pipelines themselves, linked
++  // on the creation threads once the precompile is done (queued by the GPU thread, which owns
++  // pipelines_ and shaders_).
++  std::unordered_map<uint64_t, std::vector<PipelineDescription>> precompile_fragment_variants_;
++  std::vector<PipelineDescription> known_pipeline_descriptions_;
++  size_t known_pipeline_next_ = 0;
++  size_t known_pipelines_queued_ = 0;
++  std::atomic<bool> known_pipelines_ready_{false};
++  void QueueKnownPipelines();
++  void GetLibraryMultisampleState(const PipelineDescription& description,
++                                  VkPipelineMultisampleStateCreateInfo& multisample_state,
++                                  VkSampleMask& sample_mask) const;
+   VkPipeline GetOrCreateFragmentLibrary(uint64_t key_hash, VkShaderModule fragment_module,
+                                         VkPipelineLayout layout,
+                                         const VkPipelineMultisampleStateCreateInfo& multisample,
+diff --git a/src/graphics/vulkan/pipeline_cache.cpp b/src/graphics/vulkan/pipeline_cache.cpp
+index 9e83684f..82d4d167 100644
+--- a/src/graphics/vulkan/pipeline_cache.cpp
++++ b/src/graphics/vulkan/pipeline_cache.cpp
+@@ -132,6 +132,14 @@ REXCVAR_DEFINE_BOOL(vulkan_precompile_vertex_libraries, true, "GPU/Vulkan",
+                     "~1-3 ms instead of compiling its vertex library on the spot (~130 ms)")
+     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+ 
++REXCVAR_DEFINE_BOOL(vulkan_precompile_known_pipelines, true, "GPU/Vulkan",
++                    "The boot precompile builds exactly the pixel shader libraries that the known "
++                    "pipeline descriptions (the stored ones and the .vk.seed file next to them) "
++                    "link: their modification, sample count and texture sign classes, instead of "
++                    "one generic 1x variant. Then the pipelines of the .vk.seed file are linked in "
++                    "the background, so their first draw finds them ready")
++    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
++
+ REXCVAR_DEFINE_INT32(vulkan_precompile_threads, 0, "GPU/Vulkan",
+                      "Threads for the boot pipeline library precompile (on Android: on the faster "
+                      "CPU clusters); 0 = min(4, logical processors / 2)")
+@@ -158,6 +166,10 @@ REXCVAR_DEFINE_STRING(vulkan_pipeline_ir_dump_ps, "", "GPU/Vulkan",
+ namespace rex::graphics::vulkan {
+ 
+ namespace {
++// Defined with the other pipeline library functions below.
++uint64_t FragmentLibraryKeyHash(uint64_t pixel_shader_hash, uint64_t pixel_shader_variant,
++                                const VkPipelineMultisampleStateCreateInfo& multisample,
++                                uint32_t texture_sign_classes = 0);
+ 
+ // fflush only hands the data to the OS, which already survives the process being killed (the
+ // Android app is always ended with a force-stop); the sync also makes it survive a power loss.
+@@ -1124,6 +1136,7 @@ void VulkanPipelineCache::InitializeShaderStorage(const std::filesystem::path& c
+     // Pipelines the app knows the game draws with (same format as the pipeline storage). They only
+     // set what is prepared first and which vertex variants; they are not created, because creating
+     // the stored ones above holds the start until they are done.
++    const bool known_pipelines = REXCVAR_GET(vulkan_precompile_known_pipelines);
+     if (FILE* file = rex::filesystem::OpenFile(
+             shader_storage_shareable_root /
+                 fmt::format("{:08X}.{}.vk.seed", title_id,
+@@ -1139,6 +1152,9 @@ void VulkanPipelineCache::InitializeShaderStorage(const std::filesystem::path& c
+                XXH3_64bits(&seed.description, sizeof(seed.description)) == seed.description_hash) {
+           if (ArePipelineRequirementsMet(seed.description)) {
+             pipeline_stored_descriptions.push_back(seed);
++            if (known_pipelines) {
++              known_pipeline_descriptions_.push_back(seed.description);
++            }
+           }
+         }
+       }
+@@ -1169,6 +1185,28 @@ void VulkanPipelineCache::InitializeShaderStorage(const std::filesystem::path& c
+       }
+       ++precompile_priority_count_;
+     }
++    // The exact fragment libraries of the known pipelines, per pixel shader.
++    if (known_pipelines) {
++      const bool sign_specialization = SpirvShaderTranslator::IsTextureSignSpecializationEnabled();
++      std::unordered_set<uint64_t> fragment_seen;
++      for (const PipelineStoredDescription& stored : pipeline_stored_descriptions) {
++        const PipelineDescription& d = stored.description;
++        if (!d.pixel_shader_hash || (d.texture_sign_classes && !sign_specialization)) {
++          continue;
++        }
++        VkSampleMask sample_mask;
++        VkPipelineMultisampleStateCreateInfo multisample;
++        GetLibraryMultisampleState(d, multisample, sample_mask);
++        if (fragment_seen
++                .insert(FragmentLibraryKeyHash(d.pixel_shader_hash, d.pixel_shader_modification,
++                                               multisample, d.texture_sign_classes))
++                .second) {
++          precompile_fragment_variants_[d.pixel_shader_hash].push_back(d);
++        }
++      }
++      REXGPU_INFO("VulkanPipelineCache: the known pipelines use {} pixel shader libraries",
++                  fragment_seen.size());
++    }
+     // Vertex libraries: the variants of the stored pipelines (plain vertex shaders, no geometry
+     // shader) first, in first-use order, then a canonical one (computed on the precompile thread,
+     // modification 0 here) for every other stored vertex shader.
+@@ -1220,6 +1258,11 @@ void VulkanPipelineCache::ShutdownShaderStorage() {
+     rex::thread::Wait(precompile_thread_.get(), false);
+     precompile_thread_.reset();
+   }
++  known_pipelines_ready_ = false;
++  known_pipeline_descriptions_.clear();
++  known_pipeline_next_ = 0;
++  known_pipelines_queued_ = 0;
++  precompile_fragment_variants_.clear();
+   if (library_keys_file_) {
+     fclose(library_keys_file_);
+     library_keys_file_ = nullptr;
+@@ -1507,6 +1550,9 @@ void VulkanPipelineCache::EndSubmission() {
+       startup_loading = startup_loading_;
+     }
+     if (startup_loading || REXCVAR_GET(vulkan_pipeline_compile_never_blocks)) {
++      if (!startup_loading) {
++        QueueKnownPipelines();
++      }
+       creation_request_cond_.notify_one();
+     } else {
+       // Help worker threads on the processor thread to reduce warm-up latency.
+@@ -1532,6 +1578,66 @@ void VulkanPipelineCache::EndSubmission() {
+   ProcessDeferredPipelineDestructions(false);
+ }
+ 
++void VulkanPipelineCache::QueueKnownPipelines() {
++  if (known_pipeline_next_ >= known_pipeline_descriptions_.size() ||
++      !known_pipelines_ready_.load(std::memory_order_acquire) || !uses_pipeline_libraries_ ||
++      !TranslatesShadersOnCreationThreads() || !REXCVAR_GET(async_shader_compilation)) {
++    return;
++  }
++  // A few at a time, so a pipeline a draw needs never waits behind a long queue.
++  constexpr size_t kMaxQueued = 4;
++  constexpr uint32_t kMaxPerSubmission = 2;
++  const bool sign_specialization = SpirvShaderTranslator::IsTextureSignSpecializationEnabled();
++  for (uint32_t queued = 0;
++       queued < kMaxPerSubmission && known_pipeline_next_ < known_pipeline_descriptions_.size();) {
++    {
++      std::lock_guard<std::mutex> lock(creation_request_lock_);
++      if (creation_queue_.size() >= kMaxQueued) {
++        return;
++      }
++    }
++    const PipelineDescription description = known_pipeline_descriptions_[known_pipeline_next_++];
++    if ((description.texture_sign_classes && !sign_specialization) ||
++        pipelines_.find(description) != pipelines_.end()) {
++      continue;
++    }
++    auto vertex_it = shaders_.find(description.vertex_shader_hash);
++    auto pixel_it = description.pixel_shader_hash ? shaders_.find(description.pixel_shader_hash)
++                                                  : shaders_.end();
++    if (vertex_it == shaders_.end() ||
++        (description.pixel_shader_hash && pixel_it == shaders_.end())) {
++      continue;
++    }
++    AnalyzeShaderUcode(*vertex_it->second);
++    vertex_it->second->GetOrCreateTranslation(description.vertex_shader_modification);
++    if (pixel_it != shaders_.end()) {
++      AnalyzeShaderUcode(*pixel_it->second);
++      pixel_it->second->GetOrCreateTranslation(description.pixel_shader_modification);
++    }
++    auto& pipeline = *pipelines_.emplace(description, Pipeline()).first;
++    PipelineCreationArguments creation_arguments;
++    if (!TryGetPipelineCreationArgumentsForDescription(description, &pipeline, creation_arguments,
++                                                       false, true)) {
++      pipelines_.erase(description);
++      continue;
++    }
++    // Not the lowest: a draw that wants it meanwhile is skipped until it is linked.
++    creation_arguments.priority = pipeline_util::kPriorityVisibleRT;
++    pipeline.second.is_placeholder.store(true, std::memory_order_release);
++    {
++      std::lock_guard<std::mutex> lock(creation_request_lock_);
++      creation_queue_.push(creation_arguments);
++    }
++    creation_request_cond_.notify_one();
++    ++queued;
++    ++known_pipelines_queued_;
++  }
++  if (known_pipeline_next_ >= known_pipeline_descriptions_.size()) {
++    REXGPU_INFO("VulkanPipelineCache: all {} known pipelines queued ({} were not created yet)",
++                known_pipeline_descriptions_.size(), known_pipelines_queued_);
++  }
++}
++
+ void VulkanPipelineCache::Shutdown() {
+   // Shut down creation threads before destroying any pipelines they may touch.
+   if (!creation_threads_.empty()) {
+@@ -4097,7 +4203,7 @@ bool VulkanPipelineCache::TryGetPipelineCreationArgumentsForDescription(
+ namespace {
+ uint64_t FragmentLibraryKeyHash(uint64_t pixel_shader_hash, uint64_t pixel_shader_variant,
+                                 const VkPipelineMultisampleStateCreateInfo& multisample,
+-                                uint32_t texture_sign_classes = 0) {
++                                uint32_t texture_sign_classes) {
+   struct {
+     uint32_t kind = 3;
+     uint32_t samples;
+@@ -4180,6 +4286,31 @@ uint32_t GetPixelShaderUsedTextureMask(const VulkanShader::VulkanTranslation* tr
+ }
+ }  // namespace
+ 
++void VulkanPipelineCache::GetLibraryMultisampleState(
++    const PipelineDescription& description,
++    VkPipelineMultisampleStateCreateInfo& multisample_state, VkSampleMask& sample_mask) const {
++  sample_mask = UINT32_MAX;
++  multisample_state = {VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
++  const auto& rp_key = description.render_pass_key;
++  bool has_attachments = rp_key.depth_and_color_used != 0;
++  if (description.rasterizer_discard || !has_attachments) {
++    multisample_state.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
++  } else if (rp_key.msaa_samples == xenos::MsaaSamples::k2X &&
++             !render_target_cache_.IsMsaa2xSupported(has_attachments)) {
++    multisample_state.rasterizationSamples = VK_SAMPLE_COUNT_4_BIT;
++    sample_mask = 0b1001;
++    multisample_state.pSampleMask = &sample_mask;
++  } else {
++    multisample_state.rasterizationSamples =
++        VkSampleCountFlagBits(uint32_t(1) << uint32_t(rp_key.msaa_samples));
++  }
++  if (description.sample_rate_shading &&
++      multisample_state.rasterizationSamples != VK_SAMPLE_COUNT_1_BIT) {
++    multisample_state.sampleShadingEnable = VK_TRUE;
++    multisample_state.minSampleShading = 1.0f;
++  }
++}
++
+ bool VulkanPipelineCache::IsLibraryAvailable(uint64_t key_hash) {
+   std::lock_guard<std::mutex> lock(pipeline_libraries_mutex_);
+   return pipeline_libraries_.count(key_hash) || known_library_keys_.count(key_hash);
+@@ -4460,28 +4591,9 @@ bool VulkanPipelineCache::EnsurePipelineCreatedFromLibraries(
+ 
+   // Multisample state (identical in the fragment shader and output libraries).
+   const auto& rp_key = description.render_pass_key;
+-  bool has_attachments = rp_key.depth_and_color_used != 0;
+-  VkSampleMask sample_mask = UINT32_MAX;
+-  VkPipelineMultisampleStateCreateInfo multisample_state = {
+-      VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO};
+-  bool sample_mask_used = false;
+-  if (description.rasterizer_discard || !has_attachments) {
+-    multisample_state.rasterizationSamples = VK_SAMPLE_COUNT_1_BIT;
+-  } else if (rp_key.msaa_samples == xenos::MsaaSamples::k2X &&
+-             !render_target_cache_.IsMsaa2xSupported(has_attachments)) {
+-    multisample_state.rasterizationSamples = VK_SAMPLE_COUNT_4_BIT;
+-    sample_mask = 0b1001;
+-    multisample_state.pSampleMask = &sample_mask;
+-    sample_mask_used = true;
+-  } else {
+-    multisample_state.rasterizationSamples =
+-        VkSampleCountFlagBits(uint32_t(1) << uint32_t(rp_key.msaa_samples));
+-  }
+-  if (description.sample_rate_shading &&
+-      multisample_state.rasterizationSamples != VK_SAMPLE_COUNT_1_BIT) {
+-    multisample_state.sampleShadingEnable = VK_TRUE;
+-    multisample_state.minSampleShading = 1.0f;
+-  }
++  VkSampleMask sample_mask;
++  VkPipelineMultisampleStateCreateInfo multisample_state;
++  GetLibraryMultisampleState(description, multisample_state, sample_mask);
+ 
+   // 1. Vertex input interface: topology and primitive restart (no vertex buffers - the shaders
+   // fetch from the shared memory).
+@@ -4633,7 +4745,7 @@ bool VulkanPipelineCache::EnsurePipelineCreatedFromLibraries(
+       uint32_t color_formats[xenos::kMaxColorRenderTargets];
+     } key;
+     key.samples = uint32_t(multisample_state.rasterizationSamples);
+-    key.sample_mask = sample_mask_used ? sample_mask : UINT32_MAX;
++    key.sample_mask = sample_mask;
+     key.sample_shading = multisample_state.sampleShadingEnable;
+     key.color_attachment_count = color_attachment_count;
+     key.depth_format = uint32_t(depth_format);
+@@ -5518,6 +5630,16 @@ void VulkanPipelineCache::PrecompileThread() {
+                                 (uint32_t(REXCVAR_GET(vulkan_texture_fetch_implicit_lod)) << 11) |
+                                 (uint32_t(REXCVAR_GET(vulkan_shared_memory_texel_buffer)) << 13) |
+                                 (uint32_t(REXCVAR_GET(spirv_structured_forward_jumps)) << 14);
++  // 6: the exact libraries of the known pipelines. Which ones is part of the marker too (an app
++  // update with others); not the stored ones, which grow in play and are created at the start.
++  if (REXCVAR_GET(vulkan_precompile_known_pipelines)) {
++    uint64_t known_hash = 0;
++    for (const PipelineDescription& description : known_pipeline_descriptions_) {
++      known_hash = known_hash * 31 + description.GetHash();
++    }
++    precompile_version = (precompile_version & UINT32_C(0xFF00)) | 6 |
++                         (uint32_t(known_hash ^ (known_hash >> 32)) << 16);
++  }
+   std::memcpy(marker + 24, &precompile_version, 4);
+   if (FILE* file = rex::filesystem::OpenFile(precompile_marker_path_, "rb")) {
+     uint8_t existing[28];
+@@ -5529,6 +5651,7 @@ void VulkanPipelineCache::PrecompileThread() {
+                   "precompiled for this driver ({} vertex shaders)",
+                   uint32_t(shader_count), uint32_t(shader_count >> 32));
+       precompile_pixel_shaders_.clear();
++      known_pipelines_ready_.store(true, std::memory_order_release);
+       return;
+     }
+   }
+@@ -5725,6 +5848,57 @@ void VulkanPipelineCache::PrecompileThread() {
+       }
+       index = item;
+       const PrecompileShader& entry = precompile_pixel_shaders_[index];
++      auto variants_it = precompile_fragment_variants_.find(entry.hash);
++      if (variants_it != precompile_fragment_variants_.end()) {
++        // The exact libraries its known pipelines link (see EnsurePipelineCreatedFromLibraries).
++        std::unique_ptr<VulkanShader> known_shader;
++        for (const PipelineDescription& variant : variants_it->second) {
++          if (precompile_shutdown_) {
++            break;
++          }
++          VkSampleMask variant_sample_mask;
++          VkPipelineMultisampleStateCreateInfo variant_multisample;
++          GetLibraryMultisampleState(variant, variant_multisample, variant_sample_mask);
++          const uint32_t sign_classes = variant.texture_sign_classes;
++          const uint64_t variant_key = FragmentLibraryKeyHash(
++              entry.hash, variant.pixel_shader_modification, variant_multisample, sign_classes);
++          if (IsLibraryAvailable(variant_key)) {
++            ++already;
++            continue;
++          }
++          if (!known_shader) {
++            known_shader = std::make_unique<VulkanShader>(
++                vulkan_device, xenos::ShaderType::kPixel, entry.hash, entry.ucode.data(),
++                uint32_t(entry.ucode.size()));
++            known_shader->AnalyzeUcode(ucode_disasm_buffer);
++          }
++          auto* translation = static_cast<VulkanShader::VulkanTranslation*>(
++              known_shader->GetOrCreateTranslation(variant.pixel_shader_modification));
++          if (!translation->is_translated() &&
++              !TranslateAnalyzedShader(translator, *translation)) {
++            ++failed;
++            continue;
++          }
++          VkPipelineLayout layout = command_processor_.GetLibraryLayoutForTextures(
++              false, known_shader->GetTextureBindingsAfterTranslation().size(),
++              known_shader->GetSamplerBindingsAfterTranslation().size());
++          if (layout == VK_NULL_HANDLE || translation->shader_module() == VK_NULL_HANDLE) {
++            ++failed;
++            continue;
++          }
++          TextureSignSpecialization sign_specialization;
++          if (GetOrCreateFragmentLibrary(
++                  variant_key, translation->shader_module(), layout, variant_multisample,
++                  sign_specialization.Build(sign_classes,
++                                            GetPixelShaderUsedTextureMask(translation))) !=
++              VK_NULL_HANDLE) {
++            ++compiled;
++          } else {
++            ++failed;
++          }
++        }
++        continue;
++      }
+       auto meta_it = pixel_shader_meta_.find(entry.hash);
+       if (meta_it == pixel_shader_meta_.end()) {
+         ++skipped;
+@@ -5846,6 +6020,8 @@ void VulkanPipelineCache::PrecompileThread() {
+                 vertex_failed.load(), vertex_total, vertex_used_total);
+   }
+   if (finished) {
++    // Not after a stop: linking would compile the missing libraries during play.
++    known_pipelines_ready_.store(true, std::memory_order_release);
+     if (FILE* file = rex::filesystem::OpenFile(precompile_marker_path_, "wb")) {
+       fwrite(marker, sizeof(marker), 1, file);
+       fclose(file);
+-- 
+2.56.1.windows.2
+

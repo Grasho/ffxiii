@@ -1,0 +1,59 @@
+From 1c7e7dab1e0423c853913580bda4c5d13e769212 Mon Sep 17 00:00:00 2001
+From: xiii-droid <noreply@xiii-droid.invalid>
+Date: Mon, 28 Dec 2026 20:58:46 -0500
+Subject: [PATCH 150/150] tests: the guest lock tests set the mode they test
+
+guest_atomics_skip_global_lock is on by default since c1022737.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ tests/unit/core/interrupt_lock_test.cpp | 13 ++++++++++++-
+ 1 file changed, 12 insertions(+), 1 deletion(-)
+
+diff --git a/tests/unit/core/interrupt_lock_test.cpp b/tests/unit/core/interrupt_lock_test.cpp
+index 5e4fd328..9e5e18fd 100644
+--- a/tests/unit/core/interrupt_lock_test.cpp
++++ b/tests/unit/core/interrupt_lock_test.cpp
+@@ -13,7 +13,16 @@
+ using rex::thread::global_critical_region;
+ using namespace std::chrono_literals;
+ 
++namespace {
++// The tests of the lock itself: with this setting on, guest sections do not take it.
++struct GuestSectionsLock {
++  GuestSectionsLock() { rex::cvar::SetFlagByName("guest_atomics_skip_global_lock", "false"); }
++  ~GuestSectionsLock() { rex::cvar::SetFlagByName("guest_atomics_skip_global_lock", "true"); }
++};
++}  // namespace
++
+ TEST_CASE("a handler waits for a guest disabled section to end", "[thread][interrupt]") {
++  GuestSectionsLock guest_sections_lock;
+   std::promise<void> disabled, enable;
+   std::thread guest([&] {
+     global_critical_region::GuestLock();
+@@ -33,6 +42,7 @@ TEST_CASE("a handler waits for a guest disabled section to end", "[thread][inter
+ }
+ 
+ TEST_CASE("a handler spinning on a guest lock lets its owner finish", "[thread][interrupt]") {
++  GuestSectionsLock guest_sections_lock;
+   // The start-up freeze: the handler holds the global lock and spins on a guest spin lock, whose
+   // owner has to disable interrupts before it can release it.
+   std::atomic<int> spin_lock{1};
+@@ -61,6 +71,7 @@ TEST_CASE("a handler spinning on a guest lock lets its owner finish", "[thread][
+ }
+ 
+ TEST_CASE("a handler keeps the lock inside its own disabled section", "[thread][interrupt]") {
++  GuestSectionsLock guest_sections_lock;
+   global_critical_region::EnterInterrupt();
+   global_critical_region::GuestLock();
+   auto other = std::async(std::launch::async, [] {
+@@ -96,5 +107,5 @@ TEST_CASE("disabled sections without the lock stay balanced", "[thread][interrup
+   global_critical_region::GuestUnlock();
+   CHECK_FALSE(global_critical_region::GuestLocked());
+   CHECK(handler_runs());
+-  REQUIRE(rex::cvar::SetFlagByName("guest_atomics_skip_global_lock", "false"));
++  REQUIRE(rex::cvar::SetFlagByName("guest_atomics_skip_global_lock", "true"));
+ }
+-- 
+2.56.1.windows.2
+
