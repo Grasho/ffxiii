@@ -1,99 +1,83 @@
-# xiii-droid
+# XIII Droid
 
-Play Final Fantasy XIII, the Xbox 360 version, on an Android handheld at 60 FPS. It runs as a
-native app, not in an emulator. You bring your own three game discs.
+Play **Final Fantasy XIII** (Xbox 360) on your Android handheld at **60 FPS**. It runs as a native
+app, not in an emulator.
 
-**Early version.** The opening chapter works, with sound, movies, battles and saves. Nobody has
-played further yet.
+### [Download the app](https://github.com/Grasho/ffxiii/releases)
 
-An unofficial project, not affiliated with or endorsed by Square Enix or Microsoft. Final Fantasy
-and Xbox 360 are trademarks of their owners.
-
-## What you need
-
-- **An Android device with a Snapdragon chip**, Android 8 or newer. The AYN Thor (Snapdragon 8
-  Gen 2) is the only one we have tested, but it is not a requirement. Tell us how yours does.
-- **All three discs** of your own Xbox 360 copy, as `.iso` files on that device.
-- **About 17 GB of free space** next to those files. You can delete them after the setup.
-
-No PC needed, except perhaps to get the `.iso` files onto the device.
+**No game files are included.** You need your own copy of all three discs.
 
 ## Install
 
-1. Download the newest `xiii-droid.apk` from the [releases page](https://github.com/Grasho/ffxiii/releases)
-   and open it. Android asks once whether you allow installing apps from there.
-2. Open **XIII Droid**, press **Choose disc files** and pick your three `.iso` files.
-3. Wait. The app copies the game and builds it for your device, about 4 minutes on the Thor.
-   Keep it plugged in; you can turn the screen off.
-4. Press **PRESS START** and play.
+1. Put your three disc files (`.iso`) on your device.
+2. Download `xiii-droid.apk` from the link above and install it.
+3. Open **XIII Droid**, press **Choose disc files** and pick all three.
+4. Wait while it sets up the game. This takes about 4 minutes on the AYN Thor, plus the time to
+   copy the discs. Keep the device plugged in.
+5. Press **PRESS START** and play.
 
-The app contains nothing of the game. It makes the game on your device, from your own discs, and
-that is why it asks for them.
+The setup happens once. No PC is needed.
 
-**"Different release, will not work"?** Only one release works for now. These are its numbers:
+## What you need
 
-| Disc | Title ID | Media ID |
-|---|---|---|
-| 1 | `535107E4` | `602A3E5A` |
-| 2 | `535107E4` | `40E764B6` |
-| 3 | `535107E4` | `0FE8E2F9` |
+- A device with a **Snapdragon** chip and Android 8 or newer. Only the **AYN Thor** has been tested
+  so far; other devices may or may not work.
+- Your **three discs as `.iso` files**. Unpack `.zip`, `.7z` or `.rar` files first.
+- About **17 GB of free space** besides the `.iso` files. You can delete those after the setup.
 
-**Updating:** install the new version over the old one. Your saves stay, and the discs are not
-needed again. The app may build the game once more.
+## Good to know
 
-## Playing
-
-- Open **XIII Droid** and press **PRESS START**. The built-in controls work as labelled.
-- **Frame rate:** 60 is the default. **Options** also has 30, the console's rate, which runs
-  cooler and makes the battery last longer.
-- **Heat:** this is a demanding game. At 60 the Thor's processor can pass 90 °C when nothing
-  limits its clocks. On ours, [ClusterTune](https://github.com/AurelioB/ClusterTune) (a
-  separate app) on its medium profile kept 60 FPS at about 75-80 °C. Playing unplugged is also
-  cooler than playing on a charger or a PC cable. If it still gets too hot, choose 30.
-- **Saves:** save inside the game as usual, then wait for it to finish before closing the app.
-  Uninstalling the app can delete your saves and the game data. The saves are in
-  `Android/data/io.github.xiiidroid/files/user`; copy that folder first, for example to a PC with
-  a USB cable.
+- **It is an early version.** Only the opening chapter has been played. Movies, battles and saves
+  work there.
+- **It can run hot.** Too hot, or the battery empties too fast? Choose 30 FPS in **Options**, or
+  limit the processor with an app like [ClusterTune](https://github.com/AurelioB/ClusterTune).
+- **Updates:** install the new version over the old one. Your saves stay.
+- **Do not uninstall the app without a backup.** That can delete your saves. They are in
+  `Android/data/io.github.xiiidroid/files/user`.
 
 ## Known problems
 
-- Some moving props can flicker, seen on a rope and banners near a save point.
-- Short frame drops, mostly when an area loads or a battle starts or ends.
-- The prerendered movies run at 30 FPS and look softer than play: that is how they are on the
-  disc (1024x576).
-- Only the opening chapter has been played, so expect more.
+- Short stutters can happen the first time you reach a new area.
+- Some ropes and banners flicker.
+- A short sound glitch has been heard, rarely. The cause is not found yet.
+- Movies run at 30 FPS and look softer than the game. That is how they are on the disc.
 
-## When something goes wrong
+## Help
 
-| Problem | Try |
+| Problem | Try this |
 |---|---|
-| "... is not a disc of this game" | A `.zip`, `.7z` or `.rar` has to be unpacked first. The app needs the `.iso` files themselves. |
-| The setup stops | Read the reason on the screen, then press **Try again**. It carries on where it stopped. |
-| Android will not install the app over an older one | The old one was made on a PC, with another signature. Save your progress as described under **Saves**, uninstall it, then install the new one. |
-| Too hot, or a short battery life | See **Heat** above, or choose 30 in Options. |
-| Wrong graphics on a device other than the Thor | Options > Graphics driver: try the other one. |
-| A crash or a freeze | Open an issue. Say which device you have and what you did. Options shows where the logs are; look through them for personal details first, and never attach game files. |
+| "... is not a disc of this game" | Pick the `.iso` files themselves, not a packed file. |
+| "Different release, will not work" | Your discs are another release. See the numbers below. |
+| The setup stops | Press **Try again**. It carries on where it stopped. |
+| The picture looks wrong | **Options > Graphics driver**: try the other one. |
+| It crashes or freezes | [Open an issue](https://github.com/Grasho/ffxiii/issues). Say which device you have and what you did. Never attach game files. |
 
-## Build it yourself
+<details>
+<summary>Which discs work?</summary>
 
-You do not need this to play. To change the app, or to make it on a Windows PC from the source, see
-[docs/building.md](docs/building.md).
+Only this release works for now. All three discs have Title ID `535107E4`.
 
-## What is not in this repository
+| Disc | Media ID |
+|---|---|
+| 1 | `602A3E5A` |
+| 2 | `40E764B6` |
+| 3 | `0FE8E2F9` |
 
-No disc images, game executable, game assets, generated C++ or shader caches. Do not add them in
-issues or pull requests either. An APK made with the `native` step holds the game's own program:
-never share that one.
+</details>
 
-Before pushing, run the check (or install it as a pre-push hook):
+## For developers
 
-    python -I tools/check_publish.py
-    python -I tools/install_hooks.py
+You do not need this to play. To build the app from source, see [docs/building.md](docs/building.md).
+Never add game files, generated code, shader caches or an APK made with the `native` step to this
+repository, an issue or a pull request. Run `python -I tools/check_publish.py` before every push.
 
-## Licence
+## Credits and licence
 
-GPL-3.0, see [LICENSE](LICENSE). Projects this one builds on, first of all
-[ff13-lr-recomp](https://github.com/Lazaer-YZY/ff13-lr-recomp),
-[fnxf_xiii](https://github.com/recomp-nx/fnxf_xiii) and
-[ReXGlue](https://github.com/rexglue/rexglue-sdk), are listed in [CREDITS.md](CREDITS.md). The licence texts of everything inside the app are in the
-APK itself, as `assets/licences.txt`.
+GPL-3.0, see [LICENSE](LICENSE). Built on
+[ReXGlue](https://github.com/rexglue/rexglue-sdk),
+[ff13-lr-recomp](https://github.com/Lazaer-YZY/ff13-lr-recomp) and
+[fnxf_xiii](https://github.com/recomp-nx/fnxf_xiii); everyone is listed in [CREDITS.md](CREDITS.md).
+The licence texts of everything inside the app are in the APK, as `assets/licences.txt`.
+
+This is an unofficial project, not affiliated with or endorsed by Square Enix or Microsoft. Final
+Fantasy and Xbox 360 are trademarks of their owners.
