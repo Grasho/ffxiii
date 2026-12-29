@@ -68,7 +68,7 @@ class GameCheckTest(unittest.TestCase):
 
     def test_missing_and_damaged_files(self):
         self.assertIn("missing", self.check(None))
-        self.assertIn("cannot be read", self.check(b"not an executable at all, not one"))
+        self.assertIn("damaged", self.check(b"not an executable at all, not one"))
         self.assertIn("_discs/3", self.check(xex(), ("white_data", "_discs/1", "_discs/2")))
 
 

@@ -1,17 +1,20 @@
 ---
 name: Problem
-about: A crash, wrong graphics or sound, a slowdown, or a step of the guide that fails
+about: A crash, wrong graphics or sound, a slowdown, or a setup that stops
 ---
 
-**What happened, and where in the game or in the guide?**
+**What happened, and where in the game or in the setup?**
 
 **Can you make it happen again? How?**
 
-**Device, Android version, frame rate (60 or 30) and graphics driver in Options:**
+**Your device and Android version:**
 
-**Version (output of `git log -1 --format=%h`):**
+**App version (Android's Settings > Apps > XIII Droid):**
 
-**Logs:** run `python -I tools\logs.py` right after the problem, or attach
-`out\android_build.log` if the build failed. Look through them for personal details first.
+**Frame rate (60 or 30) and graphics driver in Options:**
 
-Never attach disc images, game files, generated code or the APK.
+**Logs, if you can get them:** connect the device to a computer with a USB cable and attach the files
+from `Android/data/io.github.xiiidroid/files/logs`. `setup.log` is about the setup, `xiii.log` about
+the game. Look through them for personal details first.
+
+Never attach disc images, game files, saves or the app.

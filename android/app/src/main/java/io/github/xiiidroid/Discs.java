@@ -50,7 +50,10 @@ final class Discs {
             try {
                 file = context.getContentResolver().openFileDescriptor(uri, "r");
             } catch (RuntimeException e) {
-                throw new IOException(e);
+                // The file was moved, or may not be read any more: the player has to choose it again.
+                FileNotFoundException gone = new FileNotFoundException("a disc file was moved or cannot be opened");
+                gone.initCause(e);
+                throw gone;
             }
             if (file == null) throw new FileNotFoundException(String.valueOf(uri));
             DiscImage read = null;

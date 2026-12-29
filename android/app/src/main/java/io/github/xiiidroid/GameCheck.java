@@ -16,20 +16,20 @@ final class GameCheck {
     /** Null when the folder is usable, else a message for the player. */
     static String problem(File game) {
         File xex = new File(game, "default.xex");
-        if (!xex.isFile()) return "The game data is missing. Copy it from your PC first: see docs/building.md on the project page.";
+        if (!xex.isFile()) return "The game files are missing. Add your three discs again.";
         int[] ids;
         try {
             ids = readIds(xex);
         } catch (IOException e) {
-            return "default.xex cannot be read: " + e.getMessage();
+            return "The game files are damaged (default.xex: " + e.getMessage() + "). Add your three discs again.";
         }
         if (ids[0] != TITLE_ID || ids[1] != MEDIA_ID) {
             return String.format("Unsupported default.xex: title ID %08X, media ID %08X. "
                 + "Only title ID %08X, media ID %08X (disc 1) is supported.", ids[0], ids[1], TITLE_ID, MEDIA_ID);
         }
-        if (isEmpty(new File(game, "white_data"))) return "The white_data folder is missing or empty.";
+        if (isEmpty(new File(game, "white_data"))) return "Some game files are missing (white_data). Add your three discs again.";
         for (int disc = 1; disc <= DISCS; ++disc) {
-            if (isEmpty(new File(game, "_discs/" + disc))) return "The _discs/" + disc + " folder is missing or empty.";
+            if (isEmpty(new File(game, "_discs/" + disc))) return "Some game files are missing (_discs/" + disc + "). Add your three discs again.";
         }
         return null;
     }
