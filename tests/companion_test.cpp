@@ -33,12 +33,14 @@ int main(int count, char** files) {
       if (std::fread(block.data(), block.size(), 1, file) != 1) return 1;
     }
     std::fclose(file);
-    const std::string state = xiii::CompanionStateText([&](uint32_t address, void* out, size_t size) {
-      const auto word = words.find(address);
-      if (size == 4 && word != words.end()) {
-        for (int k = 0; k < 4; ++k) static_cast<uint8_t*>(out)[k] = uint8_t(word->second >> (24 - 8 * k));
-        return true;
+    for (auto& [start, block] : blocks) {
+      for (const auto& [address, value] : words) {
+        for (uint32_t k = 0; k < 4; ++k) {
+          if (address + k - start < block.size()) block[address + k - start] = uint8_t(value >> (24 - 8 * k));
+        }
       }
+    }
+    const std::string state = xiii::CompanionStateText([&](uint32_t address, void* out, size_t size) {
       for (auto* to = static_cast<uint8_t*>(out); size;) {
         auto block = blocks.upper_bound(address);
         if (block == blocks.begin()) return false;

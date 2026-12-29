@@ -10,6 +10,7 @@ import android.text.TextUtils;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.IntConsumer;
@@ -103,7 +104,8 @@ final class CompanionView extends View {
     }
 
     private int enemy(Canvas canvas, CompanionState.Enemy enemy, int top) {
-        int bottom = top + (state.elements.isEmpty() ? 268 : 354);
+        List<String> effects = effects();
+        int bottom = top + (effects.isEmpty() ? 268 : 354);
         plate(canvas, EDGE, top, (int) WIDTH - EDGE, bottom, false, false);
         int left = EDGE + PAD, right = (int) WIDTH - EDGE - PAD;
         write(canvas, enemy.health().name(), left, top + 74, 46, Shapes.TEXT, true, 760);
@@ -113,38 +115,47 @@ final class CompanionView extends View {
         String chain = whole(enemy.chain()) + "%";
         write(canvas, "Chain", left, top + 194, 32, Shapes.TEXT, false, 120);
         write(canvas, chain, left + 92, top + 194, 46, enemy.staggered() ? AMBER : Shapes.TEXT, true, 300);
-        String goal = enemy.staggered() ? "STAGGERED" : "Staggers at " + whole(enemy.stagger()) + "%";
+        String goal = enemy.staggered() ? "STAGGERED" : "Staggers at "
+            + (Float.isNaN(enemy.stagger()) ? "???" : whole(enemy.stagger()) + "%");
         writeRight(canvas, goal, right, top + 188, 27, enemy.staggered() ? AMBER : Shapes.SOFT_TEXT);
-        // The chain starts at 100%.
-        float way = enemy.staggered() ? 1 : (enemy.chain() - 100) / Math.max(1, enemy.stagger() - 100);
+        // The chain starts at 100%. How far it has to go is not told before the game tells it.
+        float way = enemy.staggered() ? 1 : Float.isNaN(enemy.stagger()) ? 0 : (enemy.chain() - 100) / Math.max(1, enemy.stagger() - 100);
         bar(canvas, left, top + 218, right, 26, way, AMBER);
 
+        text.setTypeface(medium);
+        text.setTextSize(27);
+        float wide = 0;
+        for (String effect : effects) wide += text.measureText(effect);
+        int size = (int) (27 * Math.min(1, (right - left - 58 * effects.size()) / Math.max(1, wide)));
         int x = left;
-        for (CompanionState.Element element : state.elements) {
-            String label = switch (element.effect()) {
-                case "weak" -> "Weak: " + element.name();
-                case "resists" -> "Resists: " + element.name();
-                case "immune" -> "Immune: " + element.name();
-                case "absorbs" -> "Absorbs: " + element.name();
-                case "unknown" -> element.name() + ": ???";
-                default -> null;  // Normal damage: nothing to tell.
-            };
-            if (label == null) continue;
-            boolean weak = element.effect().equals("weak");
-            text.setTextSize(27);
-            text.setTypeface(medium);
-            int width = Math.round(text.measureText(label)) + 40;
-            if (x + width > right) break;
+        for (String effect : effects) {
+            boolean weak = effect.startsWith("Weak");
+            text.setTextSize(size);
+            int width = (int) Math.ceil(text.measureText(effect)) + 40;
             fill.setColor(weak ? 0xFF8FD0EC : FRAME);
             canvas.drawRect(x, top + 268, x + width, top + 328, fill);
             if (!weak) {
                 fill.setColor(PANEL);
                 canvas.drawRect(x + 2, top + 270, x + width - 2, top + 326, fill);
             }
-            write(canvas, label, x + 20, top + 308, 27, weak ? Shapes.INK : Shapes.TEXT, true, width);
+            write(canvas, effect, x + 20, top + 308, size, weak ? Shapes.INK : Shapes.TEXT, true, width);
             x += width + 18;
         }
         return bottom;
+    }
+
+    /** What the elements do, one text for each effect. Normal damage is left out: nothing to tell. */
+    private List<String> effects() {
+        List<String> texts = new ArrayList<>();
+        for (String[] effect : new String[][] {{"weak", "Weak: "}, {"halves", "Halves: "}, {"resists", "Resists: "},
+            {"immune", "Immune: "}, {"absorbs", "Absorbs: "}, {"unknown", "???: "}}) {
+            List<String> names = new ArrayList<>();
+            for (CompanionState.Element element : state.elements) {
+                if (element.effect().equals(effect[0])) names.add(element.name());
+            }
+            if (!names.isEmpty()) texts.add(effect[1] + String.join(", ", names));
+        }
+        return texts;
     }
 
     private void paradigm(Canvas canvas, CompanionState.Paradigm paradigm, Rect card, int index) {

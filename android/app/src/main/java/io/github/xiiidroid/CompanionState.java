@@ -8,8 +8,9 @@ import java.util.List;
  * line, its parts separated by tabs. What the game does not tell is missing and is not drawn.
  * <pre>
  * mode      battle | field
- * enemy     name, health, full health, chain (percent), stagger point (percent), 1 while staggered
- * element   name, weak | normal | resists | immune | absorbs | unknown
+ * enemy     name, health, full health, chain (percent), stagger point (percent, empty
+ *           while the player does not know it), 1 while staggered
+ * element   name, weak | normal | halves | resists | immune | absorbs | unknown
  * paradigm  number, name, roles separated by commas, 1 for the one in use
  * member    name, health, full health
  * shift     1 when a tap can change the paradigm
@@ -71,7 +72,7 @@ final class CompanionState {
                 switch (part[0]) {
                     case "mode" -> mode = part[1].equals("battle") ? Mode.BATTLE : part[1].equals("field") ? Mode.FIELD : Mode.NONE;
                     case "enemy" -> enemy = new Enemy(new Bar(part[1], Long.parseLong(part[2]), Long.parseLong(part[3])),
-                        Float.parseFloat(part[4]), Float.parseFloat(part[5]), part[6].equals("1"));
+                        Float.parseFloat(part[4]), part[5].isEmpty() ? Float.NaN : Float.parseFloat(part[5]), part[6].equals("1"));
                     case "element" -> elements.add(new Element(part[1], part[2]));
                     case "paradigm" -> paradigms.add(new Paradigm(Integer.parseInt(part[1]), part[2],
                         List.of(part[3].split(",")), part[4].equals("1")));

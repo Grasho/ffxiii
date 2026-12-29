@@ -138,6 +138,12 @@ constexpr uint32_t kActors = 0x82BBF044, kActorTable = 316, kActorCount = 19;
 // record in the game's table of characters, and the chain above 100% in hundredths of a percent.
 constexpr uint32_t kHandle = 4, kFlags = 606, kPlace = 632, kHealth = 672, kOtherHealth = 680, kFullHealth = 1752;
 constexpr uint32_t kRecord = 0x1A54, kChain = 0x20D4;
+// What the player knows about it: a bit for each line of the game's enemy page, at *kKnown + kKnownLines
+// (sub_8264D380). The game shows "???" for the rest.
+constexpr uint32_t kKnown = 720, kKnownLines = 60, kStaggerLine = 6, kElementLine = 10;
+// What each element does to it (sub_8225FAF0). While kWeakened is set, all are one step weaker.
+// With kReplaced the game takes the effects from elsewhere.
+constexpr uint32_t kElements = 2340, kWeakened = 2402, kReplaced = 615;
 // In a record: the key of the name among the texts, and the stagger point in percent (low half).
 constexpr uint32_t kNameKey = 8, kStaggerPoint = 292;
 // The resident texts, in the player's language, still packed: *(*kTexts + kPackedTexts).
@@ -166,6 +172,7 @@ constexpr uint32_t kPlaces = 0x82BF6430, kPlaceNow = 8, kPlaceKey = 8;
 struct Actor {
   uint32_t handle = 0, record = 0;
   int32_t health = 0, full = 0, chain = 0;
+  uint32_t at = 0;
   int place = 0, kind = 0;  // Kind 0 is the party, in the order on screen, and 1 the enemies.
 };
 
@@ -184,6 +191,7 @@ std::vector<Actor> Actors(const CompanionRead& read) {
     const auto health = U32(read, *at + (flags & 0x80 ? kOtherHealth : kHealth));
     if (!health || !*record) continue;
     Actor actor{*handle, *record, int32_t(*health), int32_t(*full), int32_t(*chain)};
+    actor.at = *at;
     actor.place = int(*place >> 24 & 15);
     actor.kind = int(*place >> 16 & 15);
     if (actor.full <= 0 || actor.health < 0 || actor.health > actor.full) continue;
@@ -347,6 +355,24 @@ std::string Percent(int32_t hundredths) {
   return std::to_string(hundredths / 100) + (part.size() < 2 ? ".0" : ".") + part;
 }
 
+void AddElements(std::string& out, const CompanionRead& read, uint32_t at, uint32_t known) {
+  // The first two of the game's list are kinds of damage, not elements.
+  constexpr std::array<const char*, 6> kNames = {"Fire", "Ice", "Lightning", "Water", "Wind", "Earth"};
+  constexpr std::array<const char*, 6> kEffects = {"normal", "weak", "halves", "resists", "immune", "absorbs"};
+  constexpr std::array<uint32_t, 6> kOneStepWeaker = {1, 1, 0, 2, 3, 4};
+  uint8_t replaced, weakened;
+  if (!read(at + kReplaced, &replaced, 1) || !read(at + kWeakened, &weakened, 1) || replaced & 0x10) return;
+  std::string lines;
+  for (uint32_t i = 0; i < kNames.size(); ++i) {
+    auto effect = U32(read, at + kElements + 4 * (i + 2));
+    if (!effect || *effect >= kEffects.size()) return;
+    if (weakened & 0x80) effect = kOneStepWeaker[*effect];
+    const bool shown = known >> (kElementLine + 2 + i) & 1;
+    lines += std::string("element\t") + kNames[i] + '\t' + (shown ? kEffects[*effect] : "unknown") + '\n';
+  }
+  out += lines;
+}
+
 void AddEnemy(std::string& out, const CompanionRead& read, const std::vector<Actor>& actors, uint32_t target) {
   // Without a target, as while healing: the enemy with the highest chain, or else the first.
   const Actor* shown = nullptr;
@@ -363,10 +389,14 @@ void AddEnemy(std::string& out, const CompanionRead& read, const std::vector<Act
   const std::string name = Name(read, shown->record);
   const int32_t point = word ? int32_t(*word & 0xFFFF) * 100 : 0;
   if (name.empty() || point <= 10000 || shown->chain < 0 || shown->chain > 99900) return;
+  const auto page = U32(read, shown->at + kKnown);
+  const uint32_t known = page && *page ? U32(read, *page + kKnownLines).value_or(0) : 0;
   // The chain only gets to the stagger point by staggering, and falls back to 100% when that ends.
   const int32_t chain = 10000 + shown->chain;
   out += "enemy\t" + name + '\t' + std::to_string(shown->health) + '\t' + std::to_string(shown->full) + '\t' +
-         Percent(chain) + '\t' + Percent(point) + (chain >= point ? "\t1\n" : "\t0\n");
+         Percent(chain) + '\t' + (known >> kStaggerLine & 1 ? Percent(point) : "") +
+         (chain >= point ? "\t1\n" : "\t0\n");
+  AddElements(out, read, shown->at, known);
 }
 
 void AddParty(std::string& out, const CompanionRead& read, std::vector<Actor> actors) {
