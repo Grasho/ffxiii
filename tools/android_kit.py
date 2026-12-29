@@ -69,6 +69,13 @@ STUBS = ("libandroid.so", "libc.so", "libdl.so", "liblog.so", "libm.so")
 UNUSED_HEADERS = ("vulkan/", "SDL3/", "glslang/", "spirv", "vk_mem_alloc", "vk_video/",
                   "simde/wasm/", "simde/mips/")
 
+# Kits that make the same game as an earlier one, file for file: {new id: earlier id}. They keep the
+# earlier id, so that an update does not make every player build the game again.
+SAME_GAME = {
+    # 0.1.2: only the code generator's start changed (SDK patch 0151).
+    "61d3a86b1e8cf5a4": "d7b4d2f1ac3ba8d0",
+}
+
 DEFINES = "-DREX_HAS_VULKAN=1 -DSPDLOG_COMPILED_LIB -DSPDLOG_FMT_EXTERNAL -DANDROID -DNDEBUG"
 # As CMakeLists.txt builds ffxiii_recomp. Paths are relative to the folder the kit is unpacked in.
 COMPILE = f"""--target=aarch64-none-linux-android26 --sysroot=sysroot -resource-dir=resource
@@ -219,6 +226,7 @@ def build_kit():
     digest = hashlib.sha256((ASSETS / "kit.zip").read_bytes())
     for library in ("libxclang.so", "libxrexglue.so", "libclang-cpp.so", "libLLVM.so"):
         digest.update((b.JNI / library).read_bytes())
-    (ASSETS / "kit.id").write_text(digest.hexdigest()[:16])
+    kit_id = digest.hexdigest()[:16]
+    (ASSETS / "kit.id").write_text(SAME_GAME.get(kit_id, kit_id))
     print(f"kit: {(ASSETS / 'kit.zip').stat().st_size / 1e6:.0f} MB, "
           f"libraries {sum(f.stat().st_size for f in b.JNI.iterdir()) / 1e6:.0f} MB")

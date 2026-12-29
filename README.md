@@ -63,6 +63,7 @@ The setup happens once. No PC is needed.
 | "... is not a disc of this game" | Pick the `.iso` files themselves, not a packed file. |
 | "Different release, will not work" | Your discs are another release. See the numbers below. |
 | The setup stops | Press **Try again**. It carries on where it stopped. |
+| "The game could not be translated" | Install the newest version over the old one, then press **Try again**. |
 | The picture looks wrong | **Options > Graphics driver**: try another one. |
 | It crashes or freezes | [Open an issue](https://github.com/Grasho/ffxiii/issues). Say which device you have and what you did, and attach the file from **Options > Save the logs as a file**. Never attach game files. |
 

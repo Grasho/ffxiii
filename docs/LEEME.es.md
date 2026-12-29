@@ -33,6 +33,10 @@ La preparación se hace una sola vez. No necesitas un PC.
 
 ## Conviene saber
 
+- **¿No tienes una AYN Thor?** **Options > Graphics** (gráficos) ofrece una imagen más ligera para
+  dispositivos lentos y otras más nítidas para los rápidos. En **Options > Graphics driver**
+  (controlador gráfico) puedes cargar tu propio controlador Turnip (un `.zip` de AdrenoTools). Aún no
+  se ha probado en otros dispositivos: cuéntanos cómo te va.
 - **Es una versión temprana.** Solo se ha jugado el capítulo inicial. Allí funcionan los vídeos, los
   combates y las partidas guardadas.
 - **Puede calentarse.** Si se calienta demasiado o la batería dura poco, elige 30 FPS en **Options**
@@ -61,7 +65,8 @@ La preparación se hace una sola vez. No necesitas un PC.
 | "... is not a disc of this game" (no es un disco de este juego) | Elige los propios archivos `.iso`, no un archivo comprimido. |
 | "Different release, will not work" (otra edición, no funcionará) | Tus discos son de otra edición. Mira los números de abajo. |
 | La preparación se detiene | Pulsa **Try again** (reintentar). Continúa donde se quedó. |
-| La imagen se ve mal | **Options > Graphics driver** (controlador gráfico): prueba el otro. |
+| "The game could not be translated" (no se pudo traducir el juego) | Instala la versión más reciente encima de la anterior y pulsa **Try again**. |
+| La imagen se ve mal | **Options > Graphics driver** (controlador gráfico): prueba otro. |
 | Se cierra o se bloquea | [Abre un aviso](https://github.com/Grasho/ffxiii/issues), en español si quieres. Di qué dispositivo tienes y qué estabas haciendo, y adjunta el archivo de **Options > Save the logs as a file** (guardar los registros). Nunca adjuntes archivos del juego. |
 
 ## Qué discos funcionan

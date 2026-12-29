@@ -1,0 +1,42 @@
+From 50ca2a9a56c5fbfff2f3a8b9e0322b2afa1ec9a2 Mon Sep 17 00:00:00 2001
+From: xiii-droid <noreply@xiii-droid.invalid>
+Date: Tue, 29 Dec 2026 16:50:44 -0500
+Subject: [PATCH] rexglue: initialise the Android system glue in the tool
+
+The code generator never looked up ASharedMemory_create, so its guest memory
+fell back to /dev/ashmem. Android denies that to apps that target API 29 or
+newer, and the setup stopped with "Failed to initialize Runtime".
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ src/rexglue/main.cpp | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/src/rexglue/main.cpp b/src/rexglue/main.cpp
+index becc71ed..cd9b3c0d 100644
+--- a/src/rexglue/main.cpp
++++ b/src/rexglue/main.cpp
+@@ -24,6 +24,7 @@
+ #include <rex/platform/console.h>
+ #include <rex/platform/env.h>
+ #include <rex/result.h>
++#include <rex/system.h>
+ #include <rex/version.h>
+ 
+ namespace {
+@@ -74,6 +75,12 @@ int main(int argc, char** argv) {
+   app.add_flag("-v,--verbose", verbose, "Equivalent to --log-level=trace");
+   app.add_flag("-f,--force", force, "Skip confirmations and proceed");
+ 
++#if REX_PLATFORM_ANDROID
++  // Finds ASharedMemory_create. Without it the guest memory falls back to /dev/ashmem, which Android
++  // denies to apps that target API 29 or newer: "Failed to initialize Runtime".
++  rex::InitializeAndroidSystemForApplicationContext();
++#endif
++
+   rex::InitLoggingEarly();
+   rex::cvar::ApplyEnvironment();
+ 
+-- 
+2.56.1.windows.2
+
