@@ -26,7 +26,8 @@ final class Logs {
 
     static String device() {
         return Build.MANUFACTURER + " " + Build.MODEL + " android=" + Build.VERSION.RELEASE
-            + " sdk=" + Build.VERSION.SDK_INT + " board=" + Build.HARDWARE;
+            + " sdk=" + Build.VERSION.SDK_INT + " board=" + Build.HARDWARE
+            + " gpu=" + GpuDriver.gpuModel();
     }
 
     /** The native log, moved aside once it grows large. */

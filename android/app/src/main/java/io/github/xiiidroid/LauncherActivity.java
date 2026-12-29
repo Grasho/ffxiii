@@ -43,6 +43,7 @@ public final class LauncherActivity extends ScreenActivity {
     private static final int SAVE_BACKUP = 2;
     private static final int PICK_BACKUP = 3;
     private static final int SAVE_LOGS = 4;
+    private static final int PICK_DRIVER = 5;
 
     /** Saves or logs are being copied. Static: the screen may be closed and opened again meanwhile. */
     private static volatile boolean copying;
@@ -58,6 +59,8 @@ public final class LauncherActivity extends ScreenActivity {
     private View panel;
     private View panelFirst;
     private Button reset;
+    private RadioGroup drivers;
+    private RadioButton ownDriver;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -84,6 +87,10 @@ public final class LauncherActivity extends ScreenActivity {
         root.addView(panel, new FrameLayout.LayoutParams(MATCH, MATCH));
         setContentView(root);
 
+        if (GpuDriver.takeFailure(this)) {
+            showDriver();
+            say(R.string.driver_failed);
+        }
         showPicture();
         // One short entrance, then nothing moves: a still screen costs no GPU work and no heat.
         picture.setAlpha(0f);
@@ -169,6 +176,22 @@ public final class LauncherActivity extends ScreenActivity {
             StartPicture.preferences(this).edit().putBoolean("fps_60", id == sixty.getId()).apply());
         list.addView(rates);
 
+        list.addView(heading(R.string.graphics_title));
+        RadioGroup qualities = new RadioGroup(this);
+        GraphicsQuality now = GraphicsQuality.of(StartPicture.preferences(this).getString(GraphicsQuality.KEY, null));
+        int[] labels = { R.string.graphics_lighter, R.string.graphics_standard, R.string.graphics_sharper,
+            R.string.graphics_double };
+        for (GraphicsQuality quality : GraphicsQuality.values()) {
+            RadioButton choice = radio(labels[quality.ordinal()]);
+            choice.setTag(quality);
+            qualities.addView(choice, row(34, 0));
+            if (quality == now) qualities.check(choice.getId());
+        }
+        qualities.setOnCheckedChangeListener((group, id) -> StartPicture.preferences(this).edit()
+            .putString(GraphicsQuality.KEY, ((GraphicsQuality) group.findViewById(id).getTag()).name()).apply());
+        list.addView(qualities);
+        list.addView(text(R.string.graphics_note, 11, Shapes.SOFT_TEXT));
+
         list.addView(heading(R.string.language_title));
         RadioGroup languages = new RadioGroup(this);
         for (GameLanguage language : GameLanguage.values()) {
@@ -185,21 +208,31 @@ public final class LauncherActivity extends ScreenActivity {
 
         if (GpuDriver.turnipSupported()) {
             list.addView(heading(R.string.driver_title));
-            RadioGroup drivers = new RadioGroup(this);
+            drivers = new RadioGroup(this);
             RadioButton turnip = radio(R.string.driver_turnip);
             RadioButton system = radio(R.string.driver_system);
+            ownDriver = radio(0);
+            turnip.setTag(GpuDriver.Choice.BUNDLED);
+            system.setTag(GpuDriver.Choice.SYSTEM);
+            ownDriver.setTag(GpuDriver.Choice.OWN);
             drivers.addView(turnip, row(34, 0));
             drivers.addView(system, row(34, 0));
-            drivers.check((GpuDriver.useSystem(this) ? system : turnip).getId());
-            drivers.setOnCheckedChangeListener((group, id) -> GpuDriver.setUseSystem(this, id == system.getId()));
+            ownDriver.setSingleLine(true);
+            ownDriver.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            drivers.addView(ownDriver, row(34, 0));
+            showDriver();
+            drivers.setOnCheckedChangeListener((group, id) ->
+                GpuDriver.choose(this, (GpuDriver.Choice) group.findViewById(id).getTag()));
             list.addView(drivers);
+            list.addView(button(R.string.driver_add, 14, false, v -> pickFile(PICK_DRIVER)), row(42, 6));
+            list.addView(text(R.string.driver_note, 11, Shapes.SOFT_TEXT));
         }
         list.addView(heading(R.string.saves_title));
         LinearLayout saves = new LinearLayout(this);
         saves.addView(button(R.string.saves_backup, 14, false, v -> backUp()), new LinearLayout.LayoutParams(0, MATCH, 1));
         LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(0, MATCH, 1);
         second.leftMargin = dp(8);
-        saves.addView(button(R.string.saves_restore, 14, false, v -> pickBackup()), second);
+        saves.addView(button(R.string.saves_restore, 14, false, v -> pickFile(PICK_BACKUP)), second);
         list.addView(saves, row(42, 6));
 
         list.addView(heading(R.string.report_title));
@@ -278,6 +311,7 @@ public final class LauncherActivity extends ScreenActivity {
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
         if (uri == null) return;
         if (request == PICK_BACKUP) confirmRestore(uri);
+        else if (request == PICK_DRIVER) addDriver(uri);
         else if (request == SAVE_BACKUP || request == SAVE_LOGS) write(uri, request == SAVE_BACKUP);
         if (request != PICK_PICTURE) return;
         new Thread(() -> {
@@ -310,10 +344,10 @@ public final class LauncherActivity extends ScreenActivity {
             .setType("application/zip").putExtra(Intent.EXTRA_TITLE, name), request);
     }
 
-    private void pickBackup() {
+    private void pickFile(int request) {
         if (copying) return;
         // Some file managers do not know a .zip by its type.
-        ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_BACKUP);
+        ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), request);
     }
 
     private void ask(Intent intent, int request) {
@@ -357,6 +391,27 @@ public final class LauncherActivity extends ScreenActivity {
                 Backup.restore(input, user, new File(user.getParentFile(), "user.before-" + time()));
             }
         });
+    }
+
+    /** Checks the player's driver and chooses it. */
+    private void addDriver(Uri uri) {
+        copy(R.string.driver_added, R.string.driver_bad, () -> {
+            try (InputStream input = getContentResolver().openInputStream(uri)) {
+                if (input == null) throw new IOException("cannot read " + uri);
+                GpuDriver.add(getApplicationContext(), input);
+            }
+            GpuDriver.choose(this, GpuDriver.Choice.OWN);
+            runOnUiThread(this::showDriver);
+        });
+    }
+
+    /** Marks the chosen driver; the player's own one is only listed when there is one. */
+    private void showDriver() {
+        if (drivers == null) return;
+        GpuDriver own = GpuDriver.own(this);
+        ownDriver.setVisibility(own == null ? View.GONE : View.VISIBLE);
+        if (own != null) ownDriver.setText(getString(R.string.driver_own, own.name));
+        drivers.check(drivers.findViewWithTag(GpuDriver.choice(this)).getId());
     }
 
     private interface Work {

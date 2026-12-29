@@ -2,6 +2,8 @@
 package io.github.xiiidroid;
 
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.Log;
 import android.view.View;
 import android.view.WindowInsets;
@@ -14,6 +16,9 @@ import org.libsdl.app.SDLActivity;
 public final class RuntimeActivity extends SDLActivity {
     /** Points the runtime's Vulkan loader at a driver (android/native/driver_loader.cpp). */
     private static native boolean nativeLoadDriver(String hookDir, String driverDir, String library);
+
+    /** The game started with the player's own driver, and it is not known yet whether that works. */
+    private volatile boolean tryingDriver;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -74,6 +79,30 @@ public final class RuntimeActivity extends SDLActivity {
         return builtHere() ? GameBuild.library(this).getAbsolutePath() : super.getMainSharedObject();
     }
 
+    private boolean load(GpuDriver driver) {
+        String flags = driver.turnipFlags();
+        if (flags != null) nativeSetenv("TU_DEBUG", flags);
+        try {
+            return nativeLoadDriver(getApplicationInfo().nativeLibraryDir + "/",
+                driver.directory.getAbsolutePath() + "/", driver.library);
+        } catch (UnsatisfiedLinkError e) {
+            Log.e("xiii", "libmain.so has no driver loader, using the system driver", e);
+            return false;
+        }
+    }
+
+    private void driverWorks() {
+        if (tryingDriver) GpuDriver.setTrying(this, false);
+        tryingDriver = false;
+    }
+
+    @Override
+    protected void onPause() {
+        // The player leaves the game: it did not crash.
+        driverWorks();
+        super.onPause();
+    }
+
     /** Runs on SDL's thread, after the libraries are loaded and before SDL_main. */
     @Override
     protected String[] getArguments() {
@@ -95,8 +124,9 @@ public final class RuntimeActivity extends SDLActivity {
         nativeSetenv("REX_VULKAN_ALLOW_PRESENT_MODE_MAILBOX", "false");
         nativeSetenv("REX_VULKAN_ALLOW_PRESENT_MODE_IMMEDIATE", "false");
         nativeSetenv("REX_VULKAN_ALLOW_PRESENT_MODE_FIFO_RELAXED", "false");
-        // Enough for the screen. At 720 the display stretched the picture and FSR had nothing to scale.
-        nativeSetenv("REX_PRESENT_MAX_HEIGHT", "1080");
+        // Screen resolution, edge smoothing, scaling up and texture filtering.
+        GraphicsQuality.of(StartPicture.preferences(this).getString(GraphicsQuality.KEY, null)).settings()
+            .forEach((setting, value) -> nativeSetenv(setting, value));
         // Copying the results of memexport draws back for the CPU froze the game for 3.5 s where the
         // party jumps across to the next area: 290 draws in one frame, each declaring 32 MB.
         nativeSetenv("REX_READBACK_MEMEXPORT", "false");
@@ -106,9 +136,6 @@ public final class RuntimeActivity extends SDLActivity {
         // The console's 0 * anything = 0. Plain multiplies need less GPU time, but characters' clothes and
         // shadows glitched as they moved.
         nativeSetenv("REX_VULKAN_SHADER_XENOS_MULTIPLY", "true");
-        // The game draws below the screen's resolution: smooth its edges, then scale up sharply.
-        nativeSetenv("REX_SWAP_POST_EFFECT", "fxaa");
-        nativeSetenv("REX_PRESENT_EFFECT", "fsr");
         // Together 23% less GPU work per frame at 60 (9.7 to 7.5 million cycles, same spot), no glitches
         // seen in a walk and a battle. Page-state clearing off made characters flash in an early
         // version: only together with VERTEX_REQUEST_ALWAYS, which sends rewritten vertices again.
@@ -117,8 +144,6 @@ public final class RuntimeActivity extends SDLActivity {
         nativeSetenv("REX_VULKAN_VERTEX_REQUEST_ALWAYS", "true");
         nativeSetenv("REX_CLEAR_MEMORY_PAGE_STATE", "false");
         // ff13-lr-recomp also turns off occlusion queries for speed. Not needed here.
-        // Battery: keep the game's own texture filtering, not the runtime's forced 4x anisotropic.
-        nativeSetenv("REX_ANISOTROPIC_OVERRIDE", "-1");
         // Logging costs time on the render thread: warnings and errors only.
         nativeSetenv("REX_LOG_LEVEL", "warn");
         nativeSetenv("REX_VULKAN_SLOW_FRAME_MS", "0");
@@ -132,16 +157,19 @@ public final class RuntimeActivity extends SDLActivity {
 
         GpuDriver driver = GpuDriver.selected(this);
         String driverName = "system";
-        if (driver != null) {
-            try {
-                if (nativeLoadDriver(getApplicationInfo().nativeLibraryDir + "/",
-                        driver.directory.getAbsolutePath() + "/", driver.library)) {
-                    driverName = driver.library;
-                }
-            } catch (UnsatisfiedLinkError e) {
-                Log.e("xiii", "libmain.so has no driver loader, using the system driver", e);
+        if (driver != null && driver.own) {
+            GpuDriver.setTrying(this, true);
+            if (load(driver)) {
+                driverName = driver.name;
+                // Still running after a minute: the driver works.
+                new Handler(Looper.getMainLooper()).postDelayed(this::driverWorks, 60_000);
+                tryingDriver = true;
+            } else {
+                // The start screen says so next time.
+                driver = GpuDriver.bundled(this);
             }
         }
+        if (driver != null && !driver.own && load(driver)) driverName = driver.name;
         Log.i("xiii", Logs.device() + ", GPU driver: " + driverName);
 
         String[] base = new String[] {
