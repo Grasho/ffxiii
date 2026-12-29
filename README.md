@@ -31,13 +31,15 @@ The setup happens once. No PC is needed.
 
 ## Good to know
 
+- **Game language:** choose English, French, German, Italian or Spanish under **Options > Game
+  language**, for menus and subtitles. The voices stay in English.
 - **It is an early version.** Only the opening chapter has been played. Movies, battles and saves
   work there.
 - **It can run hot.** Too hot, or the battery empties too fast? Choose 30 FPS in **Options**, or
   limit the processor with an app like [ClusterTune](https://github.com/AurelioB/ClusterTune).
 - **Updates:** install the new version over the old one. Your saves stay.
-- **Do not uninstall the app without a backup.** That can delete your saves. They are in
-  `Android/data/io.github.xiiidroid/files/user`.
+- **Do not uninstall the app without a backup.** That can delete your saves. Back them up under
+  **Options > Saves**.
 
 ## Known problems
 
@@ -59,7 +61,7 @@ The setup happens once. No PC is needed.
 | "Different release, will not work" | Your discs are another release. See the numbers below. |
 | The setup stops | Press **Try again**. It carries on where it stopped. |
 | The picture looks wrong | **Options > Graphics driver**: try the other one. |
-| It crashes or freezes | [Open an issue](https://github.com/Grasho/ffxiii/issues). Say which device you have and what you did. Never attach game files. |
+| It crashes or freezes | [Open an issue](https://github.com/Grasho/ffxiii/issues). Say which device you have and what you did, and attach the file from **Options > Save the logs as a file**. Never attach game files. |
 
 <details>
 <summary>Which discs work?</summary>

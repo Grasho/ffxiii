@@ -9,8 +9,8 @@ una aplicación nativa, no en un emulador.
 
 **No se incluye ningún archivo del juego.** Necesitas tu propia copia de los tres discos.
 
-La aplicación está en inglés. El juego también: la única edición compatible trae solo los textos y
-las voces en inglés.
+La aplicación está en inglés, pero el juego puede mostrar los menús y subtítulos en español: elige
+**Español** en **Options > Game language** (idioma del juego). Las voces siguen en inglés.
 
 ## Instalación
 
@@ -39,8 +39,8 @@ La preparación se hace una sola vez. No necesitas un PC.
   (opciones) o limita el procesador con una aplicación como
   [ClusterTune](https://github.com/AurelioB/ClusterTune).
 - **Actualizaciones:** instala la versión nueva encima de la anterior. Tus partidas se conservan.
-- **No desinstales la aplicación sin una copia de seguridad.** Podrías perder tus partidas. Están en
-  `Android/data/io.github.xiiidroid/files/user`.
+- **No desinstales la aplicación sin una copia de seguridad.** Podrías perder tus partidas. Guarda una
+  copia en **Options > Saves > Back up**.
 
 ## Problemas conocidos
 
@@ -62,7 +62,7 @@ La preparación se hace una sola vez. No necesitas un PC.
 | "Different release, will not work" (otra edición, no funcionará) | Tus discos son de otra edición. Mira los números de abajo. |
 | La preparación se detiene | Pulsa **Try again** (reintentar). Continúa donde se quedó. |
 | La imagen se ve mal | **Options > Graphics driver** (controlador gráfico): prueba el otro. |
-| Se cierra o se bloquea | [Abre un aviso](https://github.com/Grasho/ffxiii/issues), en español si quieres. Di qué dispositivo tienes y qué estabas haciendo. Nunca adjuntes archivos del juego. |
+| Se cierra o se bloquea | [Abre un aviso](https://github.com/Grasho/ffxiii/issues), en español si quieres. Di qué dispositivo tienes y qué estabas haciendo, y adjunta el archivo de **Options > Save the logs as a file** (guardar los registros). Nunca adjuntes archivos del juego. |
 
 ## Qué discos funcionan
 
