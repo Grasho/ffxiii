@@ -22,8 +22,7 @@ No PC needed, except perhaps to get the `.iso` files onto the device.
 
 1. Download the newest `xiii-droid.apk` from the [releases page](https://github.com/Grasho/ffxiii/releases)
    and open it. Android asks once whether you allow installing apps from there.
-2. Open **XIII Droid**, press **PRESS START**, then **Choose disc files**, and pick your three
-   `.iso` files.
+2. Open **XIII Droid**, press **Choose disc files** and pick your three `.iso` files.
 3. Wait. The app copies the game and builds it for your device, about 4 minutes on the Thor.
    Keep it plugged in; you can turn the screen off.
 4. Press **PRESS START** and play.
