@@ -128,6 +128,7 @@ public final class RuntimeActivity extends SDLActivity {
 
         // src/frame_rate.cpp. 30 is the console's rate.
         nativeSetenv("REX_FFXIII_FPS", LauncherActivity.sixty(this) ? "60" : "30");
+        nativeSetenv("REX_USER_LANGUAGE", String.valueOf(GameLanguage.selected(this).id));
 
         GpuDriver driver = GpuDriver.selected(this);
         String driverName = "system";

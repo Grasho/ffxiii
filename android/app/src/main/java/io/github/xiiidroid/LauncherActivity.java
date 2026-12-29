@@ -169,6 +169,20 @@ public final class LauncherActivity extends ScreenActivity {
             StartPicture.preferences(this).edit().putBoolean("fps_60", id == sixty.getId()).apply());
         list.addView(rates);
 
+        list.addView(heading(R.string.language_title));
+        RadioGroup languages = new RadioGroup(this);
+        for (GameLanguage language : GameLanguage.values()) {
+            RadioButton choice = radio(0);
+            choice.setText(language.label);
+            choice.setTag(language);
+            languages.addView(choice, row(34, 0));
+            if (language == GameLanguage.selected(this)) languages.check(choice.getId());
+        }
+        languages.setOnCheckedChangeListener((group, id) ->
+            GameLanguage.select(this, (GameLanguage) group.findViewById(id).getTag()));
+        list.addView(languages);
+        list.addView(text(R.string.language_note, 11, Shapes.SOFT_TEXT));
+
         if (GpuDriver.turnipSupported()) {
             list.addView(heading(R.string.driver_title));
             RadioGroup drivers = new RadioGroup(this);
@@ -471,7 +485,7 @@ public final class LauncherActivity extends ScreenActivity {
     private RadioButton radio(int label) {
         RadioButton button = new RadioButton(this);
         button.setId(View.generateViewId());
-        button.setText(label);
+        if (label != 0) button.setText(label);
         dress(button);
         return button;
     }

@@ -16,6 +16,8 @@
     <string name="fps_title">Frame rate</string>
     <string name="fps_30">30, as on the console: cooler, longer battery</string>
     <string name="fps_60">60 (recommended)</string>
+    <string name="language_title">Game language</string>
+    <string name="language_note">Menus and subtitles. The voices stay in English. Applies the next time the game starts.</string>
     <string name="driver_title">Graphics driver</string>
     <string name="driver_turnip">Bundled Turnip (recommended)</string>
     <string name="driver_system">System driver</string>
