@@ -1,6 +1,7 @@
 package io.github.xiiidroid;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
@@ -30,10 +31,8 @@ import java.io.File;
 import java.io.IOException;
 
 /** The start screen: picture, start button, options. Works with a gamepad and by touch. */
-public final class LauncherActivity extends Activity {
+public final class LauncherActivity extends ScreenActivity {
     private static final int PICK_PICTURE = 1;
-    private static final int WRAP = ViewGroup.LayoutParams.WRAP_CONTENT;
-    private static final int MATCH = ViewGroup.LayoutParams.MATCH_PARENT;
 
     private ImageView picture;
     private View shade;
@@ -51,6 +50,11 @@ public final class LauncherActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         Logs.installCrashHandler(this);
+        if (SetupService.needed(this)) {
+            startActivity(new Intent(this, SetupActivity.class));
+            finish();
+            return;
+        }
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Shapes.NIGHT);
 
@@ -256,13 +260,14 @@ public final class LauncherActivity extends Activity {
         return StartPicture.preferences(activity).getBoolean("fps_60", true);
     }
 
-    static File gameDir(Activity activity) {
-        return new File(Logs.root(activity), "game");
+    static File gameDir(Context context) {
+        return new File(Logs.root(context), "game");
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        if (isFinishing()) return;
         // Folders made by the app are readable by it after "adb push" or a USB copy.
         File game = gameDir(this);
         new File(game, "white_data").mkdirs();
@@ -304,24 +309,6 @@ public final class LauncherActivity extends Activity {
         finish();
     }
 
-    private int dp(float value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
-    }
-
-    private LinearLayout.LayoutParams row(int height, int top) {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(MATCH, dp(height));
-        params.topMargin = dp(top);
-        return params;
-    }
-
-    private TextView text(int value, float sizeSp, int color) {
-        TextView view = new TextView(this);
-        if (value != 0) view.setText(value);
-        view.setTextSize(sizeSp);
-        view.setTextColor(color);
-        return view;
-    }
-
     private View heading(int value) {
         LinearLayout line = new LinearLayout(this);
         line.setGravity(Gravity.CENTER_VERTICAL);
@@ -338,19 +325,6 @@ public final class LauncherActivity extends Activity {
         rest.leftMargin = dp(9);
         line.addView(rule, rest);
         return line;
-    }
-
-    private Button button(int label, float sizeSp, boolean main, View.OnClickListener action) {
-        Button view = new Button(this);
-        view.setText(label);
-        view.setAllCaps(false);
-        view.setTextSize(sizeSp);
-        view.setLetterSpacing(.1f);
-        view.setTextColor(Shapes.buttonText());
-        view.setBackground(Shapes.button(getResources().getDisplayMetrics().density, main));
-        view.setStateListAnimator(null);
-        view.setOnClickListener(action);
-        return view;
     }
 
     private RadioButton radio(int label) {

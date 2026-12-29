@@ -53,7 +53,25 @@ public final class RuntimeActivity extends SDLActivity {
 
     @Override
     protected String[] getLibraries() {
-        return new String[] { "c++_shared", "SDL3", "rexruntime", "rexgpu-xenos", "main" };
+        // Built on this device (GameBuild), or in the APK (own use only).
+        return builtHere() ? new String[] { "c++_shared", "SDL3", "rexruntime", "rexgpu-xenos" }
+            : new String[] { "c++_shared", "SDL3", "rexruntime", "rexgpu-xenos", "main" };
+    }
+
+    private boolean builtHere() {
+        return GameBuild.kitId(this) != null;
+    }
+
+    @Override
+    @android.annotation.SuppressLint("UnsafeDynamicallyLoadedCode")
+    public void loadLibraries() {
+        super.loadLibraries();
+        if (builtHere()) System.load(GameBuild.library(this).getAbsolutePath());
+    }
+
+    @Override
+    protected String getMainSharedObject() {
+        return builtHere() ? GameBuild.library(this).getAbsolutePath() : super.getMainSharedObject();
     }
 
     /** Runs on SDL's thread, after the libraries are loaded and before SDL_main. */

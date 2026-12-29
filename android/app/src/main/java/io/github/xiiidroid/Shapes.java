@@ -41,6 +41,14 @@ final class Shapes {
         return states;
     }
 
+    /** A main button that is always bright, for a page with only one. */
+    static Drawable lit(float density) {
+        StateListDrawable states = new StateListDrawable();
+        states.addState(PRESSED, new Plate(13 * density, 0, 0, 0xFFA9DDF2, 0xFF63AED2));
+        states.addState(ANY, new Plate(13 * density, 0, 0, ICE, ICE_END));
+        return states;
+    }
+
     static ColorStateList buttonText() {
         return new ColorStateList(new int[][] { PRESSED, FOCUSED, ANY }, new int[] { INK, INK, TEXT });
     }
@@ -59,6 +67,12 @@ final class Shapes {
         states.addState(CHECKED, new Diamond(Math.round(20 * density), 1.4f * density, LINE, ACCENT));
         states.addState(ANY, new Diamond(Math.round(20 * density), 1.4f * density, LINE, 0));
         return states;
+    }
+
+    /** Before a disc or a step: outlined, filled with core once it is there (0: not yet). */
+    static Drawable step(float density, int core) {
+        return core == 0 ? new Diamond(Math.round(15 * density), 1.4f * density, LINE, 0)
+            : new Diamond(Math.round(15 * density), 0, 0, core);
     }
 
     static Drawable mark(float density, int color) {

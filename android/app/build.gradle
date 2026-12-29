@@ -12,7 +12,7 @@ def sdlJava = file("${sdkSource}/thirdparty/sdl3/android-project/app/src/main/ja
 
 // Native libraries are built by tools/build_android.py and staged here.
 def jniLibsDir = file('src/main/jniLibs/arm64-v8a')
-def requiredLibraries = ['libmain.so', 'libSDL3.so', 'libc++_shared.so', 'librexruntime.so', 'librexgpu-xenos.so']
+def requiredLibraries = ['libSDL3.so', 'libc++_shared.so', 'librexruntime.so', 'librexgpu-xenos.so']
 
 // Bundled GPU driver: whitebelyash's Stable Turnip v2 (Mesa, MIT), pinned by release and SHA-256.
 // Downloaded into the build directory, never committed.
@@ -46,6 +46,13 @@ def checkBuildInputs = tasks.register('checkBuildInputs') {
             throw new GradleException("SDL Java sources not found under ${sdlJava}. " +
                 "Set REXGLUE_SDK_SOURCE to the ReXGlue SDK source folder.")
         }
+        // Exactly one of the two: the game code itself (own use only), or the compiler that makes it
+        // from the player's discs. An APK with both could be shared by mistake.
+        def kit = file('src/main/assets/kit.zip').isFile() && file('src/main/assets/kit.id').isFile()
+        if (kit && new File(jniLibsDir, 'libmain.so').isFile()) {
+            throw new GradleException("Both the kit and libmain.so are staged. Run the kit or native step again.")
+        }
+        requiredLibraries += kit ? ['libxclang.so', 'libxlld.so', 'libxrexglue.so'] : ['libmain.so']
         def missing = requiredLibraries.findAll { !new File(jniLibsDir, it).isFile() }
         if (!missing.isEmpty()) {
             throw new GradleException("Missing native libraries in ${jniLibsDir}: ${missing.join(', ')}. " +
@@ -60,7 +67,8 @@ android {
     buildToolsVersion '35.0.0'
     ndkVersion '28.2.13676358'
     defaultConfig {
-        applicationId 'io.github.xiiidroid'
+        // Another name (-PxiiiAppId=...) gives a second app beside the first, for trying things out.
+        applicationId project.findProperty('xiiiAppId') ?: 'io.github.xiiidroid'
         minSdk 26
         targetSdk 35
         versionCode 1

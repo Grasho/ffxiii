@@ -1,14 +1,18 @@
 """Build the APK. Adapted from ff13-lr-recomp's tools/build_android.sh (GPL-3.0).
 
-    python -I tools/build_android.py [sdk] [native] [apk] [install]
+    python -I tools/build_android.py [sdk] [native] [kit] [apk] [install]
 
-No step means: sdk native apk. Host code generation (generated/) must be done first.
+native puts the game code made on this PC in the APK: only for yourself, never to be shared.
+kit puts the compiler in instead, and the app makes the game code from the player's discs.
+No step means: sdk kit apk. Host code generation (generated/) must be done first.
 Paths come from ANDROID_HOME, JAVA_HOME, REXGLUE_SDK_SOURCE and REXGLUE_ANDROID_PREFIX.
+XIII_APP_ID=another.name builds a second app that is installed beside the first.
 """
 import os
 import shutil
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -21,10 +25,11 @@ NDK = SDK / "ndk" / "28.2.13676358"
 TRACE = os.environ.get("XIII_TRACE") == "1"
 BUILD = REPO / "out" / "build" / ("android-arm64-trace" if TRACE else "android-arm64")
 SDK_BUILD = REPO / "out" / "build" / "rexglue-android"
+GENERATOR = PREFIX / "device" / "rexglue"
 JNI = REPO / "android" / "app" / "src" / "main" / "jniLibs" / "arm64-v8a"
 APK = REPO / "android" / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
 HOOKS = ("hook_impl", "main_hook", "file_redirect_hook", "gsl_alloc_hook")
-STEPS = ("sdk", "native", "apk", "install")
+STEPS = ("sdk", "native", "kit", "apk", "install")
 
 
 def die(message):
@@ -71,12 +76,19 @@ def configure(source, build, *extra):
 def build_sdk():
     need(SDK_SOURCE / "CMakeLists.txt", "patched ReXGlue SDK source (REXGLUE_SDK_SOURCE)")
     # Options from SDK patch 0005 (scripts/configure_android.sh).
-    configure(SDK_SOURCE, SDK_BUILD, "-DREXGLUE_USE_VULKAN=ON", "-DREXGLUE_ENABLE_TRACY=OFF",
-              "-DREXGLUE_BUILD_TESTS=OFF", f"-DCMAKE_INSTALL_PREFIX={PREFIX.as_posix()}",
-              # As the game code (CMakeLists.txt): inline atomics instead of calls that test the CPU.
-              *(f"-DCMAKE_{c}_FLAGS=-march=armv8.2-a+lse+rcpc+dotprod+fp16 -mtune=cortex-a715"
-                for c in ("C", "CXX")))
+    options = ["-DREXGLUE_USE_VULKAN=ON", "-DREXGLUE_ENABLE_TRACY=OFF",
+               "-DREXGLUE_BUILD_TESTS=OFF", f"-DCMAKE_INSTALL_PREFIX={PREFIX.as_posix()}",
+               # As the game code (CMakeLists.txt): inline atomics instead of calls that test the CPU.
+               *(f"-DCMAKE_{c}_FLAGS=-march=armv8.2-a+lse+rcpc+dotprod+fp16 -mtune=cortex-a715"
+                 for c in ("C", "CXX"))]
+    # The code generator that runs on the device. Not installed with the rest: the game's build on
+    # this PC would then try to run it.
+    configure(SDK_SOURCE, SDK_BUILD, "-DREXGLUE_BUILD_TOOLS=ON", *options)
+    run(tool("cmake"), "--build", SDK_BUILD, "--target", "rexglue")
+    configure(SDK_SOURCE, SDK_BUILD, "-DREXGLUE_BUILD_TOOLS=OFF", *options)
     run(tool("cmake"), "--build", SDK_BUILD, "--target", "install")
+    GENERATOR.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(need(SDK_SOURCE / "out" / "android-arm64" / "rexglue", "the code generator"), GENERATOR)
 
 
 def find(name, *roots):
@@ -86,19 +98,21 @@ def find(name, *roots):
     die(f"{name} not found under {', '.join(map(str, roots))}")
 
 
-def build_native():
+def configure_native():
     need(REPO / "generated" / "default" / "sources.cmake", "generated code (run host codegen)")
     need(PREFIX / "lib" / "cmake" / "rexglue", "Android ReXGlue SDK (run the sdk step)")
     prefix = PREFIX.as_posix()
     configure(REPO, BUILD, f"-DCMAKE_PREFIX_PATH={prefix}", f"-DCMAKE_FIND_ROOT_PATH={prefix}",
               "-DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=BOTH", f"-Drexglue_DIR={prefix}/lib/cmake/rexglue",
               f"-DXIII_TRACE={'ON' if TRACE else 'OFF'}")
-    run(tool("cmake"), "--build", BUILD, "--target", "ffxiii")
 
+
+def stage_runtime(**extra):
+    """The libraries both kinds of APK need, stripped, as the only content of jniLibs."""
     toolchain = NDK / "toolchains/llvm/prebuilt/windows-x86_64"
     libraries = {name: find(name, PREFIX) for name in
                  ("libSDL3.so", "librexruntime.so", "librexgpu-xenos.so")}
-    libraries["libmain.so"] = find("libmain.so", BUILD)
+    libraries.update(extra)
     libraries["libc++_shared.so"] = need(
         toolchain / "sysroot/usr/lib/aarch64-linux-android/libc++_shared.so", "libc++_shared.so")
     for hook in HOOKS:
@@ -109,6 +123,21 @@ def build_native():
         run(toolchain / "bin/llvm-strip.exe", "--strip-unneeded", "-o", JNI / name, source)
 
 
+def build_native():
+    configure_native()
+    run(tool("cmake"), "--build", BUILD, "--target", "ffxiii")
+    stage_runtime(**{"libmain.so": find("libmain.so", BUILD)})
+    for name in ("kit.zip", "kit.id"):
+        (REPO / "android/app/src/main/assets" / name).unlink(missing_ok=True)
+
+
+def build_kit():
+    sys.path.insert(0, str(REPO / "tools"))
+    sys.modules["build_android"] = sys.modules[__name__]
+    import android_kit
+    android_kit.build_kit()
+
+
 def build_apk():
     need(SDK / "platforms" / "android-35", "Android platform 35")
     android = REPO / "android"
@@ -116,8 +145,12 @@ def build_apk():
     APK.unlink(missing_ok=True)  # never leave a stale APK behind a failed build
     env = dict(os.environ, JAVA_HOME=str(need(JDK, "JDK 17")), REXGLUE_SDK_SOURCE=str(SDK_SOURCE))
     run("cmd", "/c", android / "gradlew.bat", "--no-daemon", "--console=plain",
-        ":app:assembleDebug", cwd=android, env=env)
-    print(f"APK: {need(APK, 'APK')}")
+        ":app:assembleDebug", *(f"-PxiiiAppId={i}" for i in [os.environ.get("XIII_APP_ID")] if i), cwd=android, env=env)
+    names = zipfile.ZipFile(need(APK, "APK")).namelist()
+    own_code = "lib/arm64-v8a/libmain.so" in names
+    if own_code == ("assets/kit.zip" in names):
+        die("the APK must hold either the game code or the kit")
+    print(f"APK: {APK}" + (" (holds game code: never share it)" if own_code else ""))
 
 
 def install():
@@ -125,12 +158,12 @@ def install():
 
 
 def main(argv):
-    steps = argv or ["sdk", "native", "apk"]
+    steps = argv or ["sdk", "kit", "apk"]
     unknown = [s for s in steps if s not in STEPS]
     if unknown:
         print(__doc__)
         return 0 if unknown[0] in ("-h", "--help") else 2
-    actions = dict(sdk=build_sdk, native=build_native, apk=build_apk, install=install)
+    actions = dict(sdk=build_sdk, native=build_native, kit=build_kit, apk=build_apk, install=install)
     for step in steps:
         actions[step]()
     return 0

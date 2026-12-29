@@ -6,3 +6,4 @@ local.properties
 *.aab
 *.keystore
 app/src/main/jniLibs/
+app/src/main/assets/
