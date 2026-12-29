@@ -10,7 +10,6 @@
 #include <dlfcn.h>
 
 #include <chrono>
-#include <cstdlib>
 #include <fstream>
 #include <functional>
 #include <sstream>
@@ -25,20 +24,13 @@
 
 namespace xiii {
 
-// In the running app's own files folder, so that a test app does not follow the normal one's settings.
-// RuntimeActivity sets the variable.
-inline std::string AppFile(const char* name) {
-  const char* folder = std::getenv("REX_ANDROID_APP_DIR");
-  return std::string(folder ? folder : "/sdcard/Android/data/io.github.xiiidroid/files/") + name;
-}
-
 // reload_present applies changed present_* and movie sharpness settings.
 inline void StartLiveTuning(std::function<void()> reload_present) {
 #if defined(XIII_TRACE)
   StartTrace();
 #endif
   std::thread([reload_present = std::move(reload_present)] {
-    const std::string path = AppFile("live.txt");
+    const char* path = "/sdcard/Android/data/io.github.xiiidroid/files/live.txt";
     std::string applied;
     std::string dumped;  // the last trace_dump value acted on
     for (;;) {
