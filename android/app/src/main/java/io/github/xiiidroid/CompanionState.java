@@ -13,8 +13,10 @@ import java.util.List;
  * paradigm  number, name, roles separated by commas, 1 for the one in use
  * member    name, health, full health
  * shift     1 when a tap can change the paradigm
- * area      name
- * objective text
+ * area      name, name of the part of it
+ * map       zone, x, z of the player, the way they face in degrees (0 to the right, 90 down)
+ * piece     name of its picture, x, z of its corner (MapPieces)
+ * mark      goal | foe | party, x, z
  * </pre>
  */
 final class CompanionState {
@@ -30,6 +32,12 @@ final class CompanionState {
 
     record Element(String name, String effect) {}
 
+    record Place(int zone, float x, float z, Float facing) {}
+
+    record Piece(String name, int x, int z) {}
+
+    record Mark(String what, int x, int z) {}
+
     record Paradigm(int number, String name, List<String> roles, boolean active) {}
 
     final Mode mode;
@@ -39,7 +47,10 @@ final class CompanionState {
     final List<Bar> party = new ArrayList<>();
     final boolean canShift;
     final String area;
-    final String objective;
+    final String part;
+    final Place place;
+    final List<Piece> pieces = new ArrayList<>();
+    final List<Mark> marks = new ArrayList<>();
     private final String source;
 
     static CompanionState parse(String text) {
@@ -51,7 +62,8 @@ final class CompanionState {
         Mode mode = Mode.NONE;
         Enemy enemy = null;
         boolean canShift = false;
-        String area = null, objective = null;
+        String area = null, areaPart = null;
+        Place place = null;
         for (String line : text.split("\n")) {
             String[] part = line.split("\t", -1);
             // A line that does not make sense is left out, not shown wrong.
@@ -65,8 +77,14 @@ final class CompanionState {
                         List.of(part[3].split(",")), part[4].equals("1")));
                     case "member" -> party.add(new Bar(part[1], Long.parseLong(part[2]), Long.parseLong(part[3])));
                     case "shift" -> canShift = part[1].equals("1");
-                    case "area" -> area = part[1];
-                    case "objective" -> objective = part[1];
+                    case "area" -> {
+                        area = part[1];
+                        areaPart = part[2];
+                    }
+                    case "map" -> place = new Place(Integer.parseInt(part[1]), Float.parseFloat(part[2]),
+                        Float.parseFloat(part[3]), part[4].isEmpty() ? null : Float.valueOf(part[4]));
+                    case "piece" -> pieces.add(new Piece(part[1], Integer.parseInt(part[2]), Integer.parseInt(part[3])));
+                    case "mark" -> marks.add(new Mark(part[1], Integer.parseInt(part[2]), Integer.parseInt(part[3])));
                     default -> { }
                 }
             } catch (ArrayIndexOutOfBoundsException | NumberFormatException ignored) {
@@ -77,7 +95,8 @@ final class CompanionState {
         this.enemy = enemy;
         this.canShift = canShift;
         this.area = area;
-        this.objective = objective;
+        this.part = areaPart == null || areaPart.isEmpty() ? null : areaPart;
+        this.place = place;
     }
 
     boolean same(CompanionState other) {

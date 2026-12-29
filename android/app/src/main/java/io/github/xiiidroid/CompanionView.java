@@ -15,7 +15,7 @@ import java.util.Locale;
 import java.util.function.IntConsumer;
 
 /**
- * The second screen: the enemy and the paradigms in battle, the place and the party outside it.
+ * The second screen: the enemy and the paradigms in battle, the map outside it.
  * Sizes are for the AYN Thor's 1240x1080 and scale with the width. Parts the game does not tell
  * are left out and the rest moves up.
  */
@@ -36,12 +36,20 @@ final class CompanionView extends View {
     private int asked = -1;
     private long askedAt;
     private int pressed = -1;
+    private final CompanionMap map;
+    private final Rect mapCard = new Rect();
 
-    CompanionView(Context context, IntConsumer shift) {
+    CompanionView(Context context, MapPieces pieces, IntConsumer shift) {
         super(context);
+        map = new CompanionMap(pieces, this::invalidate);
         this.shift = shift;
         setBackgroundColor(Shapes.NIGHT);
         setKeepScreenOn(true);
+    }
+
+    /** No picture is read any more. */
+    void close() {
+        map.close();
     }
 
     void show(CompanionState next, long now) {
@@ -49,6 +57,7 @@ final class CompanionView extends View {
         if (waited) asked = -1;
         if (next.same(state) && !waited) return;
         state = next;
+        map.follow(next);
         invalidate();
     }
 
@@ -166,22 +175,57 @@ final class CompanionView extends View {
 
     private void field(Canvas canvas, int bottom) {
         int top = EDGE;
-        if (state.area != null || state.objective != null) {
-            int height = state.area != null && state.objective != null ? 148 : 100;
-            plate(canvas, EDGE, top, (int) WIDTH - EDGE, top + height, false, false);
-            int y = top + 66;
-            if (state.area != null) {
-                write(canvas, state.area, EDGE + PAD, y, 44, Shapes.TEXT, true, 1100);
-                y += 48;
-            }
-            if (state.objective != null) write(canvas, state.objective, EDGE + PAD, y, 28, Shapes.SOFT_TEXT, false, 1100);
-            top += height + 26;
+        if (state.area != null) {
+            plate(canvas, EDGE, top, (int) WIDTH - EDGE, top + 104, false, false);
+            write(canvas, state.part == null ? state.area : state.part, EDGE + PAD, top + 68, 44, Shapes.TEXT, true, 660);
+            if (state.part != null) writeRight(canvas, state.area, WIDTH - EDGE - PAD, top + 66, 30, Shapes.SOFT_TEXT);
+            top += 104 + GAP;
         }
-        if (!state.party.isEmpty()) party(canvas, top);
-        else if (!state.paradigms.isEmpty()) paradigms(canvas, top, bottom);
+        if (state.place == null) {
+            if (!state.paradigms.isEmpty()) paradigms(canvas, top, bottom);
+            return;
+        }
+        fill.setColor(FRAME);
+        canvas.drawRect(EDGE, top, WIDTH - EDGE, bottom, fill);
+        mapCard.set(EDGE + 2, top + 2, (int) WIDTH - EDGE - 2, bottom - 2);
+        fill.setColor(EMPTY);
+        canvas.drawRect(mapCard, fill);
+        map.draw(canvas, mapCard, state);
+        legend(canvas, bottom - 32);
     }
 
-    /** One wide row each: with no map there is room to read them from a distance. */
+    /** What the marks are, for those there are now. */
+    private void legend(Canvas canvas, int y) {
+        boolean goal = false, foe = false, party = false;
+        for (CompanionState.Mark mark : state.marks) {
+            goal |= mark.what().equals("goal");
+            foe |= mark.what().equals("foe");
+            party |= mark.what().equals("party");
+        }
+        if (!goal && !foe && !party) return;
+        fill.setColor(0xE0030A16);
+        canvas.drawRect(mapCard.left, y - 32, mapCard.right, mapCard.bottom, fill);
+        int x = EDGE + PAD + 8;
+        if (goal) {
+            map.diamond(canvas, x, y, 13);
+            x = label(canvas, "Destination", x, y);
+        }
+        if (foe) {
+            map.dot(canvas, x, y, CompanionMap.FOE);
+            x = label(canvas, "Enemies", x, y);
+        }
+        if (party) {
+            map.dot(canvas, x, y, CompanionMap.PARTY);
+            label(canvas, "Party", x, y);
+        }
+    }
+
+    private int label(Canvas canvas, String what, int x, int y) {
+        write(canvas, what, x + 26, y + 9, 26, Shapes.SOFT_TEXT, false, 300);
+        return x + 26 + Math.round(text.measureText(what)) + 44;
+    }
+
+    /** One wide row each: there is room to read them from a distance. */
     private void party(Canvas canvas, int top) {
         for (CompanionState.Bar member : state.party) {
             plate(canvas, EDGE, top, (int) WIDTH - EDGE, top + 150, false, false);

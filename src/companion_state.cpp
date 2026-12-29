@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -140,6 +142,26 @@ constexpr uint32_t kRecord = 0x1A54, kChain = 0x20D4;
 constexpr uint32_t kNameKey = 8, kStaggerPoint = 292;
 // The resident texts, in the player's language, still packed: *(*kTexts + kPackedTexts).
 constexpr uint32_t kTexts = 0x82AF3328, kPackedTexts = 0x30;
+
+// The game's own small map, one of its windows. sub_824D2250 finds a window by its number in the
+// list at *kWindows; the walk here has an end, as it does not hold the game's lock.
+constexpr uint32_t kWindows = 0x82BF645C, kMapNumber = 3348, kFirstWindow = 1016;
+constexpr uint32_t kNextWindow = 16, kWindowNumber = 76, kMapTable = 0x82096488;
+constexpr int kMostWindows = 256;
+// In that window: the zone, the middle of the map, the turn of the camera, the pieces and marks.
+constexpr uint32_t kZone = 0x90, kMapX = 0xC0, kMapZ = 0xC4, kTurn = 0xD0;
+constexpr uint32_t kPieces = 7472, kPieceCount = 54, kMarks = 0x1FE4, kMarkCount = 150;
+// In a piece: its corner and its picture (0 when unused), which has its name at kPictureName.
+constexpr uint32_t kCornerX = 0x120, kCornerZ = 0x124, kPicture = 0x130, kPictureName = 0x10;
+// In a mark: how it is turned on the screen, its place, what it is, and whether the game shows it.
+constexpr uint32_t kMarkTurn = 0x40, kMarkX = 0xC0, kMarkZ = 0xC4, kMarkKind = 0x100, kMarkShown = 0x109;
+constexpr uint32_t kMarkSize = 0x10C;
+constexpr uint32_t kLeader = 0, kFollower = 2, kFoe = 4, kGoal = 10;
+// The game tilts its map away from the player by this much.
+constexpr float kTilt = 0.70710678f, kPi = 3.14159265f;
+
+// Where the player is: *(*kPlaces + 8), with the key of the place's name at kPlaceKey.
+constexpr uint32_t kPlaces = 0x82BF6430, kPlaceNow = 8, kPlaceKey = 8;
 
 struct Actor {
   uint32_t handle = 0, record = 0;
@@ -299,7 +321,7 @@ Names LoadNames(const CompanionRead& read, uint32_t start) {
   return names;
 }
 
-std::string Name(const CompanionRead& read, uint32_t record) {
+std::string Text(const CompanionRead& read, std::string_view key) {
   static Names names;
   static uint32_t loaded = 0;
   const auto root = U32(read, kTexts);
@@ -308,11 +330,15 @@ std::string Name(const CompanionRead& read, uint32_t record) {
     loaded = *texts;
     names = LoadNames(read, *texts);
   }
+  const auto name = names.find(key);
+  return name == names.end() ? std::string() : name->second;
+}
+
+std::string Name(const CompanionRead& read, uint32_t record) {
   const auto at = U32(read, record + kNameKey);
   char key[24] = {};
   if (!at || !*at || !read(*at, key, sizeof(key) - 1)) return {};
-  const auto name = names.find(std::string_view(key));
-  return name == names.end() ? std::string() : name->second;
+  return Text(read, key);
 }
 
 // Hundredths of a percent as "110.10".
@@ -388,6 +414,101 @@ void AddParadigms(std::string& out, const CompanionRead& read, int32_t active) {
   if (filled > 1) out += deck;
 }
 
+// A place on the map; nothing for what cannot be one.
+std::optional<float> Coordinate(const uint8_t* at) {
+  const uint32_t word = Word(at);
+  float value;
+  std::memcpy(&value, &word, sizeof(value));
+  if (!(std::fabs(value) < 1e6f)) return std::nullopt;
+  return value;
+}
+
+uint32_t MapWindow(const CompanionRead& read) {
+  const auto windows = U32(read, kWindows);
+  if (!windows || !*windows) return 0;
+  const auto number = U32(read, *windows + kMapNumber);
+  auto window = U32(read, *windows + kFirstWindow);
+  if (!number || *number == ~0u) return 0;
+  for (int i = 0; i < kMostWindows && window && *window; ++i) {
+    if (U32(read, *window + kWindowNumber) == number) return U32(read, *window) == kMapTable ? *window : 0;
+    window = U32(read, *window + kNextWindow);
+  }
+  return 0;
+}
+
+void AddPlace(std::string& out, const CompanionRead& read) {
+  const auto places = U32(read, kPlaces);
+  const auto place = places && *places ? U32(read, *places + kPlaceNow) : std::nullopt;
+  char key[16] = {};
+  if (!place || !*place || !read(*place + kPlaceKey, key, sizeof(key) - 1)) return;
+  // "$m_res_mn_s0105" is a part of the area "$m_res_mn_m01".
+  if (std::strncmp(key, "$m_res_mn_s", 11) != 0) return;
+  const std::string part = Text(read, key);
+  const std::string area = Text(read, std::string("$m_res_mn_m") + key[11] + key[12]);
+  if (!area.empty()) out += "area\t" + area + '\t' + part + '\n';
+}
+
+// The map in the world's own directions, x to the right and z down; the game turns its own.
+void AddMap(std::string& out, const CompanionRead& read) {
+  const uint32_t window = MapWindow(read);
+  uint8_t head[kTurn + 4 - kZone];
+  if (!window || !read(window + kZone, head, sizeof(head))) return;
+  const uint32_t zone = Word(head);
+  // What the camera looks at; the leader stands next to it.
+  auto x = Coordinate(head + kMapX - kZone), z = Coordinate(head + kMapZ - kZone);
+  const auto turn = Coordinate(head + kTurn - kZone);
+  if (zone > 999 || !x || !z || !turn) return;
+
+  std::string pieces;
+  std::array<uint8_t, 4 * kPieceCount> piece_list;
+  if (!read(window + kPieces, piece_list.data(), piece_list.size())) return;
+  for (uint32_t i = 0; i < kPieceCount; ++i) {
+    const uint32_t piece = Word(&piece_list[4 * i]);
+    uint8_t raw[kPicture + 4 - kCornerX];
+    if (!piece || !read(piece + kCornerX, raw, sizeof(raw))) continue;
+    const uint32_t picture = Word(raw + kPicture - kCornerX);
+    const auto left = Coordinate(raw), top = Coordinate(raw + kCornerZ - kCornerX);
+    // "0000012_0000001": the map and the piece of it.
+    char name[16] = {};
+    if (!picture || !left || !top || !read(picture + kPictureName, name, 15)) continue;
+    if (std::strspn(name, "0123456789abcdef") != 7 || name[7] != '_' || std::strspn(name + 8, "0123456789abcdef") != 7) continue;
+    pieces += std::string("piece\t") + name + '\t' + std::to_string(std::lround(*left)) + '\t' + std::to_string(std::lround(*top)) + '\n';
+  }
+  if (pieces.empty()) return;
+
+  std::string marks;
+  std::optional<long> facing;
+  std::array<uint8_t, 4 * kMarkCount> mark_list;
+  if (!read(window + kMarks, mark_list.data(), mark_list.size())) mark_list.fill(0);
+  for (uint32_t i = 0; i < kMarkCount; ++i) {
+    const uint32_t mark = Word(&mark_list[4 * i]);
+    uint8_t raw[kMarkSize];
+    if (!mark || !read(mark, raw, sizeof(raw))) continue;
+    const uint32_t kind = Word(raw + kMarkKind);
+    const bool shown = raw[kMarkShown] != 0;
+    const auto mark_x = Coordinate(raw + kMarkX), mark_z = Coordinate(raw + kMarkZ);
+    if (!mark_x || !mark_z) continue;
+    if (kind == kLeader && shown && !facing) {
+      const auto across = Coordinate(raw + kMarkTurn), down = Coordinate(raw + kMarkTurn + 4);
+      x = mark_x;
+      z = mark_z;
+      if (!across || !down || (*across == 0 && *down == 0)) continue;
+      const float angle = std::atan2(*down / kTilt, *across) - *turn - kPi;
+      facing = std::lround(std::remainder(angle, 2 * kPi) * 180 / kPi);
+      continue;
+    }
+    // The goal counts as hidden while it is off the game's map, where the game points at it.
+    const char* what = kind == kGoal ? "goal" : !shown ? nullptr : kind == kFollower ? "party" : kind == kFoe ? "foe" : nullptr;
+    if (!what || (kind == kGoal && *mark_x == 0 && *mark_z == 0)) continue;
+    marks += std::string("mark\t") + what + '\t' + std::to_string(std::lround(*mark_x)) + '\t' + std::to_string(std::lround(*mark_z)) + '\n';
+  }
+  // Tenths are finer than a dot of the screen; more would redraw a map that stands still.
+  char line[96];
+  std::snprintf(line, sizeof(line), "map\t%u\t%.1f\t%.1f\t", unsigned(zone), *x, *z);
+  out += line + (facing ? std::to_string(*facing) : std::string()) + '\n' + pieces + marks;
+  AddPlace(out, read);
+}
+
 }  // namespace
 
 std::string CompanionStateText(const CompanionRead& read) {
@@ -399,6 +520,8 @@ std::string CompanionStateText(const CompanionRead& read) {
     const auto actors = Actors(read);
     AddEnemy(out, read, actors, U32(read, *window + kTarget).value_or(0));
     AddParty(out, read, actors);
+  } else {
+    AddMap(out, read);
   }
   AddParadigms(out, read, battle ? int32_t(*active) : -1);
   if (out.empty()) return out;

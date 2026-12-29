@@ -87,14 +87,13 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         }
         if (window != null && window.getDisplay().getDisplayId() == display.getDisplayId()) return;
         close();
-        view = new CompanionView(activity, source::shift);
+        view = new CompanionView(activity, new MapPieces(LauncherActivity.gameDir(activity)), source::shift);
         window = new Screen(activity, display, view);
         try {
             window.show();
         } catch (WindowManager.InvalidDisplayException e) {
             Log.w("xiii", "second screen went away", e);
-            window = null;
-            view = null;
+            close();
             return;
         }
         Log.i("xiii", "second screen: display " + display.getDisplayId());
@@ -104,6 +103,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     private void close() {
         handler.removeCallbacks(poll);
         if (window != null) window.dismiss();
+        if (view != null) view.close();
         window = null;
         view = null;
     }
