@@ -61,6 +61,10 @@ def checkBuildInputs = tasks.register('checkBuildInputs') {
     }
 }
 
+// The key that signs a release is never in this repository: XIII_SIGNING names a properties file.
+def signing = new Properties()
+if (System.getenv('XIII_SIGNING')) file(System.getenv('XIII_SIGNING')).withInputStream { signing.load(it) }
+
 android {
     namespace 'io.github.xiiidroid'
     compileSdk 35
@@ -74,6 +78,15 @@ android {
         versionCode 1
         versionName '0.1.0'
         ndk { abiFilters 'arm64-v8a' }
+    }
+    if (!signing.isEmpty()) {
+        signingConfigs.create('release') {
+            storeFile file(signing.storeFile)
+            storePassword signing.storePassword
+            keyAlias signing.keyAlias
+            keyPassword signing.keyPassword
+        }
+        buildTypes.release.signingConfig signingConfigs.release
     }
     sourceSets.main {
         java.srcDir sdlJava

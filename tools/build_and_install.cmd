@@ -25,7 +25,7 @@ rem Before the long build, so that a missing device is noticed now.
 "%ADB%" get-state >nul || goto :fail
 
 echo === Building the app. The first build is slow. Log: %XIII_LOG%
-python -I tools\build_android.py > "%XIII_LOG%" 2>&1 || goto :fail
+python -I tools\build_android.py sdk native apk > "%XIII_LOG%" 2>&1 || goto :fail
 
 echo === Installing on the device
 python -I tools\build_android.py install || goto :fail

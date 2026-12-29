@@ -1,7 +1,12 @@
-# Install guide
+# Building it yourself on a PC
 
-From three disc images to the game on your handheld. You type a few commands and wait; no
-programming is needed. Most of the time goes into downloads, the first build and the 16 GB copy.
+**You do not need this to play.** The app sets itself up from your discs; see the
+[README](../README.md#install). This page is for changing the app, or for making everything from the
+source yourself.
+
+There are two kinds of app. Steps 1 to 6 make one with the game's program already inside, only for
+your own use. [An app for everyone](#an-app-for-everyone) has a compiler inside instead, and builds
+the game on the device.
 
 **Tested on** one Windows 11 PC (16 threads, 32 GB of memory) and one AYN Thor. Steps 2, 3, 5 and the
 build in step 6 were repeated on a fresh copy of the project: about 9 minutes for step 3, 20 seconds
@@ -115,8 +120,8 @@ Your saves and the game data on the Thor stay.
 The `rmdir` line removes the old patched ReXGlue, which `setup_sdk.cmd` would otherwise keep. Leave
 out that line and the next one only if nothing under `patches` changed.
 
-Always update from the PC you first installed from. Android refuses an app built on another PC
-until the old one is uninstalled, and that can delete your saves.
+Always update from the PC you first installed from. Android refuses an app built on another PC, or
+the one from the releases page, until the old one is uninstalled, and that can delete your saves.
 
 ## Back up your saves
 
@@ -132,7 +137,7 @@ With the game closed and the Thor connected:
 | "Visual Studio Build Tools ... were not found", "cmake or ninja not found" | Open the Visual Studio Installer, choose Modify and tick **Desktop development with C++** with its CMake tools. |
 | "... is at ..., expected ..." from `setup_sdk.cmd` | An unfinished download. Delete `C:\dev\rexglue-sdk` and run it again. |
 | "no devices/emulators found" or "unauthorized" | Unlock the Thor, accept the USB debugging question, try another cable or port. |
-| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed app was built on another PC. Back up your saves, uninstall it, install again. |
+| `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | The installed app came from another PC or from the releases page. Back up your saves, uninstall it, install again. |
 | "The game data is missing" in the app | The copy did not finish. Run step 6 again. |
 | "Unsupported default.xex" | Another release of the game. Only the one in step 4 works. |
 | The build stops | Read the end of `out\android_build.log`. |
@@ -164,11 +169,25 @@ Set these before running the tools, for example `set ANDROID_HOME=D:\android-sdk
 
 ## Step by step instead of `build_and_install.cmd`
 
-    python -I tools\build_android.py
+    python -I tools\build_android.py sdk native apk
     python -I tools\build_android.py install
     python -I tools\push_game_data.py C:\dev\ffxiii-gamedata
 
 Open the app once between the last two, so that it creates its folders, and close it again.
-`build_android.py` also takes the single steps `sdk`, `native` and `apk`. The APK is
-`android\app\build\outputs\apk\debug\app-debug.apk`; Gradle, the Android plugin and the Turnip
-driver are downloaded during the build.
+The APK is `android\app\build\outputs\apk\debug\app-debug.apk`; Gradle, the Android plugin and the
+Turnip driver are downloaded during the build.
+
+## An app for everyone
+
+After steps 1 to 5:
+
+    python -I tools\build_android.py sdk kit release
+
+This downloads the compiler (pinned Termux packages) and makes an APK without any game code in
+`android\app\build\outputs\apk\release`. To sign it, set `XIII_SIGNING` to a properties file with
+`storeFile`, `storePassword`, `keyAlias` and `keyPassword`. Keep that file and the key outside this
+repository, and keep a copy: updates only install over the old app when they are signed with the
+same key.
+
+For trying it out, `python -I tools\build_android.py sdk kit apk` makes a debug version. With
+`XIII_APP_ID` set to another name, it installs beside the normal app.
