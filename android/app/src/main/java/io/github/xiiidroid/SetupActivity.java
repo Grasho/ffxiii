@@ -7,11 +7,14 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
@@ -239,16 +242,32 @@ public final class SetupActivity extends ScreenActivity {
 
     private void showDone() {
         if (!page("done", R.string.setup_done, R.string.setup_done_text)) return;
-        bigButton(getString(R.string.start), v -> {
-            startActivity(new Intent(this, LauncherActivity.class));
-            finish();
-        });
+        bigButton(getString(R.string.start), v -> play());
+    }
+
+    private void play() {
+        startActivity(new Intent(this, RuntimeActivity.class));
+        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        finish();
+    }
+
+    // The button says "Press Start", so the gamepad's Start has to do it too.
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BUTTON_START && shown.equals("done")) {
+            if (event.getAction() == KeyEvent.ACTION_UP) play();
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     private void pick() {
         if (checking) return;
         Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
-            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            // The picker's own Downloads shortcut hides files copied over a cable; the storage's folder shows them.
+            .putExtra(DocumentsContract.EXTRA_INITIAL_URI, DocumentsContract.buildDocumentUri(
+                "com.android.externalstorage.documents", "primary:" + Environment.DIRECTORY_DOWNLOADS));
         try {
             startActivityForResult(pick, PICK_DISCS);
         } catch (android.content.ActivityNotFoundException e) {
