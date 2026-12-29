@@ -24,8 +24,8 @@ final class GameCheck {
             return "The game files are damaged (default.xex: " + e.getMessage() + "). Add your three discs again.";
         }
         if (ids[0] != TITLE_ID || ids[1] != MEDIA_ID) {
-            return String.format("Unsupported default.xex: title ID %08X, media ID %08X. "
-                + "Only title ID %08X, media ID %08X (disc 1) is supported.", ids[0], ids[1], TITLE_ID, MEDIA_ID);
+            return String.format("These game files are from another release (title ID %08X, media ID %08X). "
+                + "Only discs with title ID %08X and media ID %08X (disc 1) work.", ids[0], ids[1], TITLE_ID, MEDIA_ID);
         }
         if (isEmpty(new File(game, "white_data"))) return "Some game files are missing (white_data). Add your three discs again.";
         for (int disc = 1; disc <= DISCS; ++disc) {

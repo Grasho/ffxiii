@@ -1,6 +1,7 @@
 package io.github.xiiidroid;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -10,6 +11,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.DocumentsContract;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -29,10 +31,21 @@ import android.widget.TextView;
 import android.widget.Toast;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
 
 /** The start screen: picture, start button, options. Works with a gamepad and by touch. */
 public final class LauncherActivity extends ScreenActivity {
     private static final int PICK_PICTURE = 1;
+    private static final int SAVE_BACKUP = 2;
+    private static final int PICK_BACKUP = 3;
+    private static final int SAVE_LOGS = 4;
+
+    /** Saves or logs are being copied. Static: the screen may be closed and opened again meanwhile. */
+    private static volatile boolean copying;
 
     private ImageView picture;
     private View shade;
@@ -167,9 +180,21 @@ public final class LauncherActivity extends ScreenActivity {
             drivers.setOnCheckedChangeListener((group, id) -> GpuDriver.setUseSystem(this, id == system.getId()));
             list.addView(drivers);
         }
+        list.addView(heading(R.string.saves_title));
+        LinearLayout saves = new LinearLayout(this);
+        saves.addView(button(R.string.saves_backup, 14, false, v -> backUp()), new LinearLayout.LayoutParams(0, MATCH, 1));
+        LinearLayout.LayoutParams second = new LinearLayout.LayoutParams(0, MATCH, 1);
+        second.leftMargin = dp(8);
+        saves.addView(button(R.string.saves_restore, 14, false, v -> pickBackup()), second);
+        list.addView(saves, row(42, 6));
+
+        list.addView(heading(R.string.report_title));
+        list.addView(button(R.string.report_logs, 14, false, v -> create(SAVE_LOGS, "logs")), row(42, 6));
+
         list.addView(heading(R.string.folders_title));
         TextView folders = text(0, 11, Shapes.SOFT_TEXT);
-        folders.setText(getString(R.string.folders, gameDir(this).getAbsolutePath(), Logs.directory(this).getAbsolutePath()));
+        folders.setText(getString(R.string.folders, gameDir(this).getAbsolutePath(),
+            Logs.directory(this).getAbsolutePath(), userDir(this).getAbsolutePath(), version()));
         list.addView(folders);
         list.addView(button(R.string.back, 14, false, v -> openPanel(false)), row(42, 12));
 
@@ -236,8 +261,11 @@ public final class LauncherActivity extends ScreenActivity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
-        Uri uri = request == PICK_PICTURE && result == RESULT_OK && data != null ? data.getData() : null;
+        Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
         if (uri == null) return;
+        if (request == PICK_BACKUP) confirmRestore(uri);
+        else if (request == SAVE_BACKUP || request == SAVE_LOGS) write(uri, request == SAVE_BACKUP);
+        if (request != PICK_PICTURE) return;
         new Thread(() -> {
             boolean saved = false;
             try {
@@ -255,6 +283,109 @@ public final class LauncherActivity extends ScreenActivity {
         }, "start picture").start();
     }
 
+    private void backUp() {
+        if (Backup.hasSaves(userDir(this))) create(SAVE_BACKUP, "saves");
+        else say(R.string.saves_none);
+    }
+
+    /** The player chooses where the .zip goes, so the app needs no access to other files. */
+    private void create(int request, String what) {
+        if (copying) return;
+        String name = "xiii-droid-" + what + "-" + time() + ".zip";
+        ask(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/zip").putExtra(Intent.EXTRA_TITLE, name), request);
+    }
+
+    private void pickBackup() {
+        if (copying) return;
+        // Some file managers do not know a .zip by its type.
+        ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK_BACKUP);
+    }
+
+    private void ask(Intent intent, int request) {
+        try {
+            startActivityForResult(intent, request);
+        } catch (android.content.ActivityNotFoundException e) {
+            say(R.string.setup_no_picker);
+        }
+    }
+
+    private void write(Uri uri, boolean saves) {
+        copy(saves ? R.string.saves_backup_done : R.string.report_done, saves ? R.string.saves_backup_failed : R.string.report_failed, () -> {
+            try {
+                OutputStream output = getContentResolver().openOutputStream(uri);
+                if (output == null) throw new IOException("cannot write " + uri);
+                if (saves) Backup.saves(userDir(this), output);
+                else Backup.logs(Logs.directory(this), "XIII Droid " + version() + ", " + Logs.device() + "\n", output);
+            } catch (IOException | RuntimeException e) {
+                // Half a file must not look like a backup.
+                try {
+                    DocumentsContract.deleteDocument(getContentResolver(), uri);
+                } catch (IOException | RuntimeException ignored) {
+                    // The message says that it failed.
+                }
+                throw e;
+            }
+        });
+    }
+
+    private void confirmRestore(Uri uri) {
+        new AlertDialog.Builder(this).setTitle(R.string.saves_restore_title).setMessage(R.string.saves_restore_text)
+            .setPositiveButton(R.string.saves_restore, (dialog, which) -> restore(uri))
+            .setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void restore(Uri uri) {
+        copy(R.string.saves_restore_done, R.string.saves_restore_failed, () -> {
+            try (InputStream input = getContentResolver().openInputStream(uri)) {
+                if (input == null) throw new IOException("cannot read " + uri);
+                File user = userDir(this);
+                Backup.restore(input, user, new File(user.getParentFile(), "user.before-" + time()));
+            }
+        });
+    }
+
+    private interface Work {
+        void run() throws IOException;
+    }
+
+    private void copy(int done, int failed, Work work) {
+        if (copying) return;
+        copying = true;
+        new Thread(() -> {
+            int message = failed;
+            try {
+                work.run();
+                message = done;
+            } catch (Backup.BadBackup e) {
+                Log.w("xiii", "backup", e);
+                message = R.string.saves_bad;
+            } catch (IOException | RuntimeException e) {
+                Log.w("xiii", "backup", e);
+            } finally {
+                copying = false;
+            }
+            int result = message;
+            runOnUiThread(() -> say(result));
+        }, "backup").start();
+    }
+
+    private void say(int message) {
+        Toast.makeText(getApplicationContext(), message, Toast.LENGTH_LONG).show();
+    }
+
+    private static String time() {
+        return LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss", Locale.ROOT));
+    }
+
+    private String version() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return "?";
+        }
+    }
+
     /** 60 frames a second unless the player chose the console's 30 in the options. */
     static boolean sixty(Activity activity) {
         return StartPicture.preferences(activity).getBoolean("fps_60", true);
@@ -262,6 +393,11 @@ public final class LauncherActivity extends ScreenActivity {
 
     static File gameDir(Context context) {
         return new File(Logs.root(context), "game");
+    }
+
+    /** The saves. */
+    static File userDir(Context context) {
+        return new File(Logs.root(context), "user");
     }
 
     @Override
@@ -300,6 +436,11 @@ public final class LauncherActivity extends ScreenActivity {
     }
 
     private void startGame() {
+        // Not while the saves are being read or replaced.
+        if (copying) {
+            say(R.string.saves_wait);
+            return;
+        }
         if (GameCheck.problem(gameDir(this)) != null) {
             recreate();
             return;

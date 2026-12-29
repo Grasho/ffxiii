@@ -63,7 +63,7 @@ class GameCheckTest(unittest.TestCase):
 
     def test_other_release_is_refused_with_its_ids(self):
         message = self.check(xex(media=0x40E764B6))
-        self.assertIn("Unsupported default.xex", message)
+        self.assertIn("another release", message)
         self.assertIn("40E764B6", message)
 
     def test_missing_and_damaged_files(self):

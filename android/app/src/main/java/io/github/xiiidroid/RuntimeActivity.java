@@ -79,7 +79,7 @@ public final class RuntimeActivity extends SDLActivity {
     protected String[] getArguments() {
         File root = Logs.root(this);
         File logs = Logs.directory(this);
-        File user = new File(root, "user");
+        File user = LauncherActivity.userDir(this);
         File cache = new File(root, "cache");
         File metadata = new File(root, "metadata");
         user.mkdirs();
