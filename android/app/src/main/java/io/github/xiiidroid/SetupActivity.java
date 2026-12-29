@@ -50,6 +50,8 @@ public final class SetupActivity extends ScreenActivity {
     /** Why a chosen file was not taken. */
     private String note;
     private boolean checking;
+    /** The failure after which the files were looked at again. */
+    private SetupService.State checkedAfter;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -83,6 +85,12 @@ public final class SetupActivity extends ScreenActivity {
 
         if (SetupService.running() || SetupService.state.stage == SetupService.Stage.DONE) return;
         if (!SetupService.discsNeeded(this)) return;
+        checkedAfter = SetupService.state;
+        checkKept();
+    }
+
+    /** Looks at the files chosen earlier: they may have been moved since. */
+    private void checkKept() {
         List<Uri> kept = new ArrayList<>();
         for (int number = 1; number <= DiscImage.DISCS; ++number) {
             Uri uri = Discs.chosen(this, number);
@@ -121,6 +129,11 @@ public final class SetupActivity extends ScreenActivity {
         handler.removeCallbacks(refresh);
         SetupService.State state = SetupService.state;
         boolean running = SetupService.running();
+        if (state.stage == SetupService.Stage.FAILED && state.discs && state != checkedAfter && !checking) {
+            checkedAfter = state;
+            java.util.Arrays.fill(discs, Disc.MISSING);
+            checkKept();
+        }
         if (running) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (state.stage == SetupService.Stage.DONE || !running && !SetupService.needed(this)) {

@@ -169,7 +169,12 @@ public final class SetupService extends Service {
             for (int i = 0; i < discs.length; ++i) {
                 Uri uri = Discs.chosen(this, i + 1);
                 if (uri == null) throw new java.io.FileNotFoundException("disc " + (i + 1));
-                discs[i] = new Discs.Opened(this, uri);
+                try {
+                    discs[i] = new Discs.Opened(this, uri);
+                } catch (java.io.FileNotFoundException e) {
+                    Log.w("xiii", "disc " + (i + 1), e);
+                    throw new java.io.FileNotFoundException("the file of disc " + (i + 1) + " was moved or cannot be opened");
+                }
                 images[i] = discs[i].image;
                 if (!images[i].isSupported() || images[i].number != i + 1) throw new DiscImage.BadDisc("disc " + (i + 1));
             }
