@@ -5,7 +5,7 @@ This project builds on, or plans to build on, the work of others.
 | Project | Used for | Licence |
 |---|---|---|
 | [ff13-lr-recomp](https://github.com/Lazaer-YZY/ff13-lr-recomp) by Lazaer-YZY | Android and graphics patches, Android app shell, effect-thread waits (src/effect_sync.cpp), jobs on the starting thread (src/job_system.cpp), 60 FPS pacing (src/frame_rate.cpp), thread placement (src/thread_cores.cpp), preparing shaders found on the disc (tools/shader_list.py, src/shader_seed.cpp), the second screen (SecondScreen.java, reading the game in src/companion.cpp) | GPL-3.0 |
-| [fnxf_xiii](https://github.com/recomp-nx/fnxf_xiii) by recomp-nx | Final Fantasy XIII function boundaries and game fixes; VMX dot product rounding; registers kept in the context (codegen); 60 FPS (src/frame_rate.cpp); the game's mutexes (src/game_locks.cpp) | GPL-3.0 |
+| [fnxf_xiii](https://github.com/recomp-nx/fnxf_xiii) by recomp-nx | Final Fantasy XIII function boundaries and game fixes; VMX dot product rounding; registers kept in the context (codegen); 60 FPS (src/frame_rate.cpp); the game's mutexes (src/game_locks.cpp); how the texts are packed (src/companion_state.cpp) | GPL-3.0 |
 | [ReXGlue](https://github.com/rexglue/rexglue-sdk) | Recompiler and runtime SDK | BSD-3-Clause |
 | [SDL3](https://github.com/libsdl-org/SDL) | Window, input, audio and the Android activity | zlib |
 | [Xenia](https://github.com/xenia-project/xenia) | Xbox 360 research and the renderer ReXGlue derives from | BSD-3-Clause |
