@@ -29,6 +29,7 @@ final class Stage {
     static final int GREEN = 0xFF72D28B, AMBER = 0xFFF2B44B, RED = 0xFFE2685C;
     /** A finger that moved this far scrolls and does not tap. */
     private static final float SLOP = 18;
+    private static final float FADING = 64;
     private static final float SLOWING_MS = 325, SLOWEST = .04f;
 
     private record Tap(String id, RectF place, Runnable action) {}
@@ -129,12 +130,20 @@ final class Stage {
         scroll.most = Math.max(0, end - (scroll.across ? place.right : place.bottom));
         scroll.move(0);
         if (scroll.most <= 0) return;
-        // How far down it is, for as long as there is more.
-        float room = scroll.across ? place.width() : place.height(), all = room + scroll.most;
-        float size = Math.max(40, room * room / all), from = (room - size) * scroll.at / scroll.most;
-        fill.setColor(0x998FD0EC);
-        if (scroll.across) canvas.drawRect(place.left + from, place.bottom - 4, place.left + from + size, place.bottom, fill);
-        else canvas.drawRect(place.right - 5, place.top + from, place.right, place.top + from + size, fill);
+        // It fades out where there is more, so that nothing looks cut off.
+        float before = Math.min(1, scroll.at / FADING), after = Math.min(1, (scroll.most - scroll.at) / FADING);
+        int none = Shapes.NIGHT & 0xFFFFFF;
+        if (scroll.across) {
+            if (before > 0) shadeAcross(place.left, place.top, place.left + FADING * before, place.bottom, Shapes.NIGHT, none);
+            if (after > 0) shadeAcross(place.right - FADING * after, place.top, place.right, place.bottom, none, Shapes.NIGHT);
+            return;
+        }
+        if (before > 0) shade(place.left, place.top, place.right, place.top + FADING * before / 2, Shapes.NIGHT, none);
+        if (after > 0) shade(place.left, place.bottom - FADING * after, place.right, place.bottom, none, Shapes.NIGHT);
+        // How far down it is.
+        float room = place.height(), size = Math.max(40, room * room / (room + scroll.most));
+        float from = (room - size) * scroll.at / scroll.most;
+        rect(place.right - 5, place.top + from, place.right, place.top + from + size, 0x998FD0EC);
     }
 
     /** Back to the start, for another content in the same place. */

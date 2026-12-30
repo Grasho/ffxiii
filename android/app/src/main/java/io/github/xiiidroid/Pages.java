@@ -191,6 +191,22 @@ final class Pages {
         foe = number;
     }
 
+    /** The picture of somebody in the party, by the name the game shows; null if there is none yet. */
+    Bitmap face(String name) {
+        if (ready()) for (GameBook.Person who : book.met) if (who.name().equals(name)) return small(portrait(who));
+        return null;
+    }
+
+    /** The picture of the enemy being fought, by the name the game shows. */
+    Bitmap foe(List<String> ids, String name) {
+        if (!ready()) return null;
+        for (String id : ids) {
+            Integer number = book.beast(id);
+            if (number != null && book.foe(number).equals(name)) return small(Shot.foe(book.fought(number)));
+        }
+        return null;
+    }
+
     /** The tags every photo gets by itself. */
     private Set<String> here() {
         Set<String> tags = new LinkedHashSet<>();
@@ -335,6 +351,7 @@ final class Pages {
     // ---- Getting around
 
     private void go(Tab next) {
+        message = null;
         // The tab that is already open leads back to its beginning.
         tab = next;
         listing = false;
@@ -362,6 +379,7 @@ final class Pages {
     }
 
     private void view(List<Shot> shots, int at) {
+        message = null;
         viewed = shots;
         view = at;
         deleting = false;
@@ -572,7 +590,7 @@ final class Pages {
         for (int i = 0; i < TABS.length; ++i) {
             Tab next = Tab.values()[i];
             int x = LEFT + i * 170;
-            boolean lit = next == tab && !dim;
+            boolean lit = next == tab && !dim && !listing;
             if (dim) stage.writeMiddle(TABS[i], x + 80, NAV + 50, 27, 0xFF38526E, false, 150);
             else stage.plate(x, NAV, x + 160, NAV + 80, lit, stage.down(TABS[i]));
             if (!dim) stage.writeMiddle(TABS[i], x + 80, NAV + 50, 27, lit ? Shapes.INK : Shapes.SOFT_TEXT, lit, 150);
@@ -594,8 +612,9 @@ final class Pages {
         stage.write(title, 60, 97, 44, Shapes.TEXT, true, 700);
         stage.writeRight(right, 1178, 93, 28, Shapes.SOFT_TEXT);
         if (listing || reading != null || unread.isEmpty()) return;
-        stage.button("list", unread.size() + " new", 628, 50, 800, 114, false, 27, this::list);
-        stage.diamond(784, 66, 9, Stage.AMBER);
+        int r = 1178 - (right.isEmpty() ? 0 : Math.round(stage.measure(right, 28, false)) + 28);
+        stage.button("list", unread.size() + " new", r - 168, 50, r, 114, false, 27, this::list);
+        stage.diamond(r - 16, 66, 9, Stage.AMBER);
     }
 
     private void back(int l, int t, Runnable action) {
@@ -720,7 +739,7 @@ final class Pages {
     }
 
     private void add() {
-        say("Leave the game: Options, My pictures adds your own");
+        say("To add your own: main menu, Options, My pictures");
     }
 
     /** The switch between the game's pictures and the player's. */
@@ -917,7 +936,7 @@ final class Pages {
         stage.endScroll(y - 12);
         see(id(chosen));
         stage.plate(492, 148, RIGHT, FOOT - 2, false, false);
-        stage.shade(516, 150, RIGHT - 2, 540, 0xFF24587C, Stage.PANEL);
+        stage.shade(494, 150, RIGHT - 2, 540, 0xFF24587C, Stage.PANEL);
         Shot shot = Shot.foe(chosen);
         stage.whole(small(shot), 569, 166, 1129, 536);
         stage.tap("foe picture", 492, 148, RIGHT, 536, () -> view(List.of(shot), 0));

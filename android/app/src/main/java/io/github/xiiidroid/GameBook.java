@@ -192,6 +192,12 @@ final class GameBook {
         return beast == null ? "" : beast.name;
     }
 
+    /** Anybody the party fights, without what it has not found out; null if unknown. */
+    Foe fought(int number) {
+        Beast beast = beasts.get(number);
+        return beast == null ? null : foe(beast, 0);
+    }
+
     /** The unlocked articles of a category, in the game's order. */
     List<Entry> entries(int category) {
         return open.getOrDefault(category, List.of());

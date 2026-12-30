@@ -2,6 +2,7 @@ package io.github.xiiidroid;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.os.Handler;
@@ -40,6 +41,8 @@ final class CompanionView extends View {
     private int asked = -1;
     private long askedAt;
     private final CompanionMap map;
+    private static final String ZOOM = "map_zoom";
+    private final SharedPreferences store;
     private final Rect mapCard = new Rect();
     /** The paradigms are shown in place of the map. */
     private boolean deck;
@@ -52,6 +55,8 @@ final class CompanionView extends View {
         pictures = new Pictures(files, this::invalidate);
         pages = new Pages(stage, pictures, album, camera, store, this::invalidate);
         this.shift = shift;
+        this.store = store;
+        map.zoom(store.getInt(ZOOM, 1));
         Handler main = new Handler(Looper.getMainLooper());
         pictures.run(() -> {
             try {
@@ -111,7 +116,7 @@ final class CompanionView extends View {
         int top = EDGE;
         if (state.enemy != null) top = enemy(state.enemy, top) + 28;
         if (state.paradigms.isEmpty()) {
-            party(top);
+            party(top, bottom);
             return;
         }
         paradigms(top, bottom);
@@ -136,7 +141,15 @@ final class CompanionView extends View {
         int bottom = top + (effects.isEmpty() ? 268 : 354);
         stage.plate(EDGE, top, (int) WIDTH - EDGE, bottom, false, false);
         int left = EDGE + PAD, right = (int) WIDTH - EDGE - PAD;
-        stage.write(enemy.health().name(), left, top + 74, 46, Shapes.TEXT, true, 760);
+        Bitmap picture = pages.foe(state.foes(), enemy.health().name());
+        int chips = left;
+        if (picture != null) {
+            stage.shade(EDGE + 2, top + 24, EDGE + 232, top + 254, 0xFF1D4767, PANEL);
+            stage.whole(picture, EDGE + 10, top + 18, EDGE + 228, top + 254);
+            stage.cut(EDGE, top, (int) WIDTH - EDGE, bottom, false);
+            left += 226;
+        }
+        stage.write(enemy.health().name(), left, top + 74, 46, Shapes.TEXT, true, right - left - 260);
         stage.writeRight("Health " + percent(enemy.health().part()), right, top + 68, 27, Shapes.SOFT_TEXT);
         stage.bar(left, top + 98, right, 26, enemy.health().part(), GREEN);
 
@@ -152,6 +165,7 @@ final class CompanionView extends View {
 
         float wide = 0;
         for (String effect : effects) wide += stage.measure(effect, 27, true);
+        left = chips;
         int size = (int) (27 * Math.min(1, (right - left - 58 * effects.size()) / Math.max(1, wide)));
         int x = left;
         for (String effect : effects) {
@@ -231,6 +245,8 @@ final class CompanionView extends View {
         stage.rect(mapCard.left, mapCard.top, mapCard.right, mapCard.bottom, EMPTY);
         map.draw(canvas, mapCard, state);
         legend(canvas, bottom - 32);
+        zoom("\u2212", mapCard.right - 160, map.zoom() - 1, map.zoom() > 0);
+        zoom("+", mapCard.right - 82, map.zoom() + 1, map.zoom() < 2);
         if (!state.paradigms.isEmpty()) {
             int right = mapCard.right - 14, y = mapCard.top + 14;
             stage.button("deck", "Paradigms", right - 210, y, right, y + 64, false, 27, () -> {
@@ -238,6 +254,20 @@ final class CompanionView extends View {
                 invalidate();
             });
         }
+    }
+
+    private void zoom(String what, int l, int to, boolean there) {
+        int t = mapCard.bottom - 78;
+        if (!there) {
+            stage.plate(l, t, l + 68, t + 64, false, false);
+            stage.writeMiddle(what, l + 34, t + 45, 38, FRAME, true, 60);
+            return;
+        }
+        stage.button("zoom" + what, what, l, t, l + 68, t + 64, false, 38, () -> {
+            map.zoom(to);
+            store.edit().putInt(ZOOM, to).apply();
+            invalidate();
+        });
     }
 
     /** Outside a battle: who plays what in each paradigm. Only to look at. */
@@ -307,14 +337,23 @@ final class CompanionView extends View {
     }
 
     /** One wide row each: there is room to read them from a distance. */
-    private void party(int top) {
+    private void party(int top, int bottom) {
+        if (state.party.isEmpty()) return;
+        int count = state.party.size(), high = Math.max(150, Math.min(325, (bottom - top - GAP * (count - 1)) / count));
         for (CompanionState.Bar member : state.party) {
-            stage.plate(EDGE, top, (int) WIDTH - EDGE, top + 150, false, false);
-            int left = EDGE + PAD, right = (int) WIDTH - EDGE - PAD;
-            stage.write(member.name(), left, top + 62, 38, Shapes.TEXT, true, 700);
-            stage.writeRight(String.format(Locale.ROOT, "%d / %d", member.now(), member.full()), right, top + 60, 32, Shapes.TEXT);
-            stage.bar(left, top + 92, right, 26, member.part(), member.part() < .25f ? RED : GREEN);
-            top += 150 + GAP;
+            Bitmap face = pages.face(member.name());
+            stage.plate(EDGE, top, (int) WIDTH - EDGE, top + high, false, false);
+            int left = EDGE + PAD, right = (int) WIDTH - EDGE - PAD, middle = top + high / 2;
+            if (face != null) {
+                stage.picture(face, EDGE, top, EDGE + high, top + high, .1f);
+                stage.cut(EDGE, top, (int) WIDTH - EDGE, top + high, false);
+                left += high;
+            }
+            boolean low = member.part() < .25f;
+            stage.write(member.name(), left, middle - 14, 42, Shapes.TEXT, true, right - left - 280);
+            stage.writeRight(String.format(Locale.ROOT, "%d / %d", member.now(), member.full()), right, middle - 16, 36, low ? RED : Shapes.TEXT);
+            stage.bar(left, middle + 16, right, 30, member.part(), low ? RED : GREEN);
+            top += high + GAP;
         }
     }
 

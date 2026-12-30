@@ -29,7 +29,7 @@ final class CompanionMap {
     static final int FOE = 0xFFFF6A5C, PARTY = 0xFF6FA8FF, GOAL = 0xFFFFD257, SAVE = 0xFF6FE3C4;
     private static final int TRAIL = 0xCCF0F6FF, OUTLINE = 0xFF02060D;
     /** Of the view's units for one step of the game's world. */
-    private static final float SCALE = 6;
+    private static final float[] SCALES = {4, 6, 9};
     /** A few more than fit in the view; each takes 1 MB. */
     private static final int KEPT = 12;
     private static final int TRAIL_POINTS = 400;
@@ -48,6 +48,9 @@ final class CompanionMap {
     /** Being read, or not there: asked for only once. */
     private final Set<String> asked = new HashSet<>();
 
+    private static final float BESIDE = 44;
+    private int zoom = 1;
+
     private final Paint picture = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path shape = new Path();
@@ -63,6 +66,15 @@ final class CompanionMap {
         ColorMatrix bright = new ColorMatrix();
         bright.setScale(1.2f, 1.2f, 1.2f, 1);
         picture.setColorFilter(new ColorMatrixColorFilter(bright));
+    }
+
+    /** 0 shows the most, 2 the closest. */
+    int zoom() {
+        return zoom;
+    }
+
+    void zoom(int to) {
+        zoom = Math.max(0, Math.min(SCALES.length - 1, to));
     }
 
     void close() {
@@ -88,11 +100,12 @@ final class CompanionMap {
 
     void draw(Canvas canvas, Rect card, CompanionState state) {
         CompanionState.Place place = state.place;
-        float left = card.exactCenterX() - place.x() * SCALE, top = card.exactCenterY() - place.z() * SCALE;
+        float scale = SCALES[zoom];
+        float left = card.exactCenterX() - place.x() * scale, top = card.exactCenterY() - place.z() * scale;
         canvas.save();
         canvas.clipRect(card);
         for (CompanionState.Piece piece : state.pieces) {
-            float x = left + piece.x() * SCALE, y = top + piece.z() * SCALE, side = MapPieces.WORLD * SCALE;
+            float x = left + piece.x() * scale, y = top + piece.z() * scale, side = MapPieces.WORLD * scale;
             if (x >= card.right || y >= card.bottom || x + side <= card.left || y + side <= card.top) continue;
             Bitmap bitmap = get(place.zone(), piece.name());
             if (bitmap == null) continue;
@@ -101,12 +114,20 @@ final class CompanionMap {
         }
         trail(canvas, left, top, card);
         for (CompanionState.Mark mark : state.marks) {
-            float x = left + mark.x() * SCALE, y = top + mark.z() * SCALE;
-            if (mark.what().equals("save")) save(canvas, x, y, 17);
+            float x = left + mark.x() * scale, y = top + mark.z() * scale;
+            if (mark.what().equals("save")) {
+                // Beside the player who stands on it, so that both can be seen.
+                float dx = x - card.exactCenterX(), dy = y - card.exactCenterY(), away = (float) Math.hypot(dx, dy);
+                if (away < BESIDE) {
+                    x = card.exactCenterX() + (away < 1 ? BESIDE : dx / away * BESIDE);
+                    y = card.exactCenterY() + (away < 1 ? 0 : dy / away * BESIDE);
+                }
+                save(canvas, x, y, 17);
+            }
             else if (!mark.what().equals("goal")) dot(canvas, x, y, mark.what().equals("foe") ? FOE : PARTY);
         }
         for (CompanionState.Mark mark : state.marks) {
-            if (mark.what().equals("goal")) goal(canvas, left + mark.x() * SCALE, top + mark.z() * SCALE, card);
+            if (mark.what().equals("goal")) goal(canvas, left + mark.x() * scale, top + mark.z() * scale, card);
         }
         if (place.facing() == null) dot(canvas, card.exactCenterX(), card.exactCenterY(), Shapes.ICE);
         else arrow(canvas, card.exactCenterX(), card.exactCenterY(), place.facing(), 25, Shapes.ICE);
@@ -114,12 +135,13 @@ final class CompanionMap {
     }
 
     private void trail(Canvas canvas, float left, float top, Rect card) {
+        float scale = SCALES[zoom];
         if (trail.isEmpty()) return;
         shape.rewind();
         boolean first = true;
         for (float[] point : trail) {
-            if (first) shape.moveTo(left + point[0] * SCALE, top + point[1] * SCALE);
-            else shape.lineTo(left + point[0] * SCALE, top + point[1] * SCALE);
+            if (first) shape.moveTo(left + point[0] * scale, top + point[1] * scale);
+            else shape.lineTo(left + point[0] * scale, top + point[1] * scale);
             first = false;
         }
         shape.lineTo(card.exactCenterX(), card.exactCenterY());
