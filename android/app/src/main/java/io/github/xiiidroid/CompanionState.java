@@ -114,7 +114,8 @@ final class CompanionState {
         this.canShift = canShift;
         this.area = area;
         this.part = areaPart == null || areaPart.isEmpty() ? null : areaPart;
-        this.place = place;
+        // While a save loads, the map is there before the leader and the name of the place are.
+        this.place = place != null && place.facing() == null && area == null ? null : place;
         this.book = book == null ? null : new GameBook.Unlocked(book, known);
     }
 
