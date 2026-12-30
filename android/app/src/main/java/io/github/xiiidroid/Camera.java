@@ -59,8 +59,7 @@ final class Camera {
         Album.Photo photo = null;
         if (result == PixelCopy.SUCCESS) {
             try {
-                // A movie fades in and out: nobody wants the black in between.
-                if (!tags.contains(Album.SCENE) || !plain(bitmap)) photo = album.save(bitmap, tags);
+                photo = album.save(bitmap, tags);
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
                 Log.w("xiii", "cannot save the photo", e);
             }
@@ -68,19 +67,6 @@ final class Camera {
             Log.w("xiii", "cannot take a photo: " + result);
         }
         finish(photo, done);
-    }
-
-    /** One colour, or nearly. */
-    private static boolean plain(Bitmap picture) {
-        int least = 255, most = 0;
-        for (int y = 1; y < 12; ++y) {
-            for (int x = 1; x < 20; ++x) {
-                int green = picture.getPixel(picture.getWidth() * x / 20, picture.getHeight() * y / 12) >> 8 & 255;
-                least = Math.min(least, green);
-                most = Math.max(most, green);
-            }
-        }
-        return most - least < 32;
     }
 
     private synchronized void finish(Album.Photo photo, Consumer<Album.Photo> done) {

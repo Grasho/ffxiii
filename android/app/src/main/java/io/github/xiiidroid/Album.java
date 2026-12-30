@@ -32,8 +32,8 @@ import java.util.Set;
  * text index: "p name time imported tags" and "c person name" lines, tab separated. Backup.java merges it.
  */
 final class Album {
-    /** The tag of the pictures the app took by itself during a movie, and how the chapter's begins. */
-    static final String SCENE = "@Scene", CHAPTER = "@Chapter ";
+    /** How the tag of the chapter begins. */
+    static final String CHAPTER = "@Chapter ";
 
     /** tags: person keys such as "Lightning", "Snow", or "Story", "Places", and those with an @. */
     record Photo(File file, File thumb, long time, Set<String> tags, boolean imported) {}

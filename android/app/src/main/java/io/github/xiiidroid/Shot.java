@@ -13,7 +13,7 @@ import java.util.Set;
 
 /** A picture of the gallery: one of the game's (pair and name) or one of the player's (photo). */
 record Shot(String pair, String name, Album.Photo photo, String title, Set<String> tags) {
-    static final String STORY = "Story", PLACES = "Places", ENEMIES = "Enemies", WATCHED = "Movie photos";
+    static final String STORY = "Story", PLACES = "Places", ENEMIES = "Enemies";
     private static final String CLIPS = "gui/resident/autoclip/", CLIP = "snap_p01_0", FACES = "gui/resident/system";
     /** The status screen's close-ups, and the art of the title screen. */
     static final String SCENES = "gui/resident/status/status", TITLE = "title";
@@ -50,13 +50,7 @@ record Shot(String pair, String name, Album.Photo photo, String title, Set<Strin
         Set<String> tags = new LinkedHashSet<>(photo.tags());
         tags.removeIf(tag -> tag.startsWith("@"));
         String title = String.join(", ", tags);
-        boolean watched = photo.tags().contains(Album.SCENE);
-        if (watched) tags.add(WATCHED);
-        return new Shot(null, null, photo, title.isEmpty() && watched ? "From a movie" : title, tags);
-    }
-
-    boolean watched() {
-        return tags.contains(WATCHED);
+        return new Shot(null, null, photo, title, tags);
     }
 
     /** Below the picture: the day and the chapter of the player's own, the title of the game's. */

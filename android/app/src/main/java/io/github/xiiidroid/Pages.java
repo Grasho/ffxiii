@@ -30,8 +30,8 @@ final class Pages {
     /** Something the book can open: for the list of what is new and for the cards. */
     private record Item(String id, String part, String title, Shot shot, Runnable open) {}
 
-    /** Slides in at the top for a while. scenes: the pictures of the movie just watched, or null. */
-    private record Card(String over, String title, Shot shot, Runnable open, List<Album.Photo> scenes) {}
+    /** Slides in at the top for a while. */
+    private record Card(String over, String title, Shot shot, Runnable open) {}
 
     /** Where the tabs begin. */
     static final int NAV = 966;
@@ -43,13 +43,10 @@ final class Pages {
         {GameBook.HISTORY, GameBook.ANALECTS}, {GameBook.THIRTEEN_DAYS}};
     /** Whom a photo can be of, besides those the player has not met. */
     private static final String[] PARTY = {"Lightning", "Sazh", "Snow", "Vanille", "Hope", "Fang", "Serah"};
-    private static final String SEEN = "book_seen", SCENES = "book_scenes";
-    private static final long CARD_MS = 7000, SCENES_MS = 20000, SLIDE_IN_MS = 260;
+    private static final String SEEN = "book_seen";
+    private static final long CARD_MS = 7000, SLIDE_IN_MS = 260;
     /** More at once are one card. */
     private static final int CARDS = 3;
-    /** Pictures of a movie: a loading screen is over before the first; then one every so often, up to a number. */
-    private static final long SCENE_AFTER_MS = 8000, SCENE_EVERY_MS = 20000;
-    private static final int SCENE_MOST = 12, SCENES_KEPT = 300;
     private static final long SLIDE_MS = 12000, MESSAGE_MS = 4000;
 
     private final Stage stage;
@@ -94,13 +91,6 @@ final class Pages {
     private boolean listing, recap;
     private final ArrayDeque<Card> cards = new ArrayDeque<>();
     private long cardSince;
-    /** The app takes pictures of movies; off unless the player wants it. */
-    private boolean scenes, capturing, wanted, wantedQuiet;
-    private long sceneSince, sceneShot;
-    private final List<Album.Photo> watched = new ArrayList<>();
-    /** Pictures of movies to go through, or null, and those of them to delete. */
-    private List<Album.Photo> sorted;
-    private final Set<Album.Photo> bad = new HashSet<>();
 
     /** camera: takes a photo and hands it over, or null. */
     Pages(Stage stage, Pictures pictures, Album album, Shutter camera, SharedPreferences store, Runnable redraw) {
@@ -111,7 +101,6 @@ final class Pages {
         this.store = store;
         this.redraw = redraw;
         diary = new Diary(store, System.currentTimeMillis());
-        scenes = store.getBoolean(SCENES, false);
         Set<String> kept = store.getStringSet(SEEN, null);
         first = kept == null;
         seen = first ? new HashSet<>() : new HashSet<>(kept);
@@ -136,7 +125,7 @@ final class Pages {
     }
 
     boolean map() {
-        return tab == Tab.MAP && asked == null && viewed == null && sorted == null && !slides && !listing && !recap;
+        return tab == Tab.MAP && asked == null && viewed == null && !slides && !listing && !recap;
     }
 
     /** Asks for another drawing when time alone changes the page. */
@@ -152,7 +141,7 @@ final class Pages {
             redraw.run();
         }
         Card card = cards.peek();
-        if (card != null && cardSince > 0 && now - cardSince > (card.scenes() == null ? CARD_MS : SCENES_MS)) dismiss();
+        if (card != null && cardSince > 0 && now - cardSince > CARD_MS) dismiss();
     }
 
     /** For every look at the game, also when nothing changed. */
@@ -172,7 +161,6 @@ final class Pages {
         }
         Diary.Fight fight = diary.battle(battle, state.enemy != null, ids, known, state.party, chapterNow(), now);
         if (fight != null) after(fight);
-        movie(state.mode == CompanionState.Mode.SCENE && state.book != null, now);
     }
 
     /** The view goes away. */
@@ -194,39 +182,13 @@ final class Pages {
         if (fight.time() > 0) parts.add("Fight of " + Diary.minutes(fight.time()) + (fight.fastest() ? ", your fastest" : ""));
         if (fight.weakest() != null) parts.add("lowest health: " + fight.weakest() + " " + Math.round(fight.lowest() * 100) + "%");
         if (parts.isEmpty()) return;
-        cards.add(new Card(String.join("  \u00B7  ", parts), String.join(", ", names), known == null ? null : Shot.foe(known), known == null ? null : () -> foe(first), null));
+        cards.add(new Card(String.join("  \u00B7  ", parts), String.join(", ", names), known == null ? null : Shot.foe(known), known == null ? null : () -> foe(first)));
         redraw.run();
     }
 
     private void foe(int number) {
         go(Tab.ENEMIES);
         foe = number;
-    }
-
-    private void movie(boolean on, long now) {
-        if (on && scenes && camera != null) {
-            if (sceneSince == 0) sceneSince = now;
-            if (capturing || taking || now - sceneSince < SCENE_AFTER_MS || sceneShot >= sceneSince && now - sceneShot < SCENE_EVERY_MS
-                || watched.size() >= SCENE_MOST || tagged(ownShots, Shot.WATCHED).size() >= SCENES_KEPT) return;
-            sceneShot = now;
-            capturing = true;
-            Set<String> tags = here();
-            tags.add(Album.SCENE);
-            camera.take(tags, photo -> {
-                capturing = false;
-                if (photo != null) {
-                    own();
-                    watched.add(photo);
-                }
-                if (wanted) take(wantedQuiet);
-            });
-        } else if (sceneSince != 0 && !capturing) {
-            sceneSince = 0;
-            if (watched.isEmpty()) return;
-            cards.add(new Card("Scenes you watched", watched.size() == 1 ? "1 picture saved" : watched.size() + " pictures saved", null, sorting(List.copyOf(watched)), List.copyOf(watched)));
-            watched.clear();
-            redraw.run();
-        }
     }
 
     /** The tags every photo gets by itself. */
@@ -287,9 +249,9 @@ final class Pages {
                 }
                 if (!add.isEmpty()) diary.add(add);
                 if (news.size() > CARDS) {
-                    cards.add(new Card("New in your Datalog", news.size() + " new entries", news.get(0).shot(), this::list, null));
+                    cards.add(new Card("New in your Datalog", news.size() + " new entries", news.get(0).shot(), this::list));
                 } else {
-                    for (Item item : news) cards.add(new Card("New in your Datalog  \u00B7  " + item.part(), item.title(), item.shot(), item.open(), null));
+                    for (Item item : news) cards.add(new Card("New in your Datalog  \u00B7  " + item.part(), item.title(), item.shot(), item.open()));
                 }
             }
         }
@@ -321,7 +283,6 @@ final class Pages {
     private void list() {
         listing = true;
         viewed = null;
-        sorted = null;
         slides = false;
         stage.rewind("new");
         redraw.run();
@@ -380,7 +341,6 @@ final class Pages {
         person = null;
         reading = null;
         viewed = null;
-        sorted = null;
         slides = false;
         deleting = false;
         redraw.run();
@@ -426,10 +386,6 @@ final class Pages {
     /** quiet: during a battle nothing may hide it, so the photo is only kept. */
     void take(boolean quiet) {
         if (taking || camera == null) return;
-        // The camera takes one at a time.
-        wanted = capturing;
-        wantedQuiet = quiet;
-        if (wanted) return;
         taking = true;
         redraw.run();
         camera.take(here(), photo -> {
@@ -494,8 +450,6 @@ final class Pages {
             who();
         } else if (viewed != null) {
             viewer();
-        } else if (sorted != null) {
-            sort();
         } else if (slides) {
             slideshow();
         } else if (recap && !quiet) {
@@ -519,7 +473,7 @@ final class Pages {
         }
         message();
         // Not over a picture, nor over a movie nobody reads next to.
-        if (asked == null && viewed == null && sorted == null && !slides && !(quiet && map())) card();
+        if (asked == null && viewed == null && !slides && !(quiet && map())) card();
         else cardSince = 0;
     }
 
@@ -530,7 +484,7 @@ final class Pages {
         if (cardSince == 0) cardSince = time;
         float left = 1 - Math.min(1, (time - cardSince) / (float) SLIDE_IN_MS);
         if (left > 0) redraw.run();
-        int t = 24 - Math.round(left * left * 320), b = t + (card.scenes() == null ? 150 : 262);
+        int t = 24 - Math.round(left * left * 320), b = t + 150;
         stage.rect(LEFT - 8, t - 8, RIGHT + 8, b + 8, Shapes.NIGHT);
         stage.plate(LEFT, t, RIGHT, b, false, stage.down("card"));
         stage.rect(LEFT, t + 24, LEFT + 6, b, Stage.AMBER);
@@ -545,75 +499,7 @@ final class Pages {
         }
         stage.write(card.over(), x, t + 52, 25, Stage.AMBER, false, 1160 - x);
         stage.write(card.title(), x, t + 108, 40, Shapes.TEXT, true, (card.open() == null ? 1160 : 1010) - x);
-        if (card.open() != null && card.scenes() == null) stage.writeRight("Tap to read", 1178, t + 106, 24, Shapes.SOFT_TEXT);
-        if (card.scenes() == null) return;
-        x = 62;
-        for (int i = 0; i < card.scenes().size() && i < 4; ++i, x += 176) {
-            stage.picture(small(Shot.of(card.scenes().get(i))), x, t + 134, x + 164, t + 226, .4f);
-        }
-        stage.button("choose", "Choose", 782, t + 140, 962, t + 220, true, 28, () -> {
-            dismiss();
-            card.open().run();
-        });
-        stage.button("keep", "Keep all", 978, t + 140, 1178, t + 220, false, 28, this::dismiss);
-    }
-
-    private Runnable sorting(List<Album.Photo> photos) {
-        return () -> {
-            sorted = photos;
-            bad.clear();
-            stage.rewind("sort");
-            redraw.run();
-        };
-    }
-
-    /** The pictures of a movie, to be rid of the bad ones. Nothing goes before the player says so. */
-    private void sort() {
-        stage.plate(LEFT, 34, RIGHT, 130, false, false);
-        stage.write("Tap the bad ones", 60, 97, 44, Shapes.TEXT, true, 700);
-        back(1012, 52, () -> {
-            sorted = null;
-            redraw.run();
-        });
-        stage.scroll("sort", 0, 148, Stage.WIDTH, 936, false);
-        int y = 150;
-        for (int i = 0; i < sorted.size(); ++i) {
-            Album.Photo photo = sorted.get(i);
-            int left = LEFT + i % 3 * 397, top = y + i / 3 * 220, right = left + 378, bottom = top + 208;
-            if (stage.visible(left, top, right, bottom)) {
-                stage.picture(small(Shot.of(photo)), left, top, right, bottom, .4f);
-                boolean goes = bad.contains(photo);
-                if (goes) {
-                    stage.rect(left, top, right, bottom, 0xB0061226);
-                    stage.writeMiddle("Delete", left + 189, top + 118, 34, 0xFFFF8A7A, true, 340);
-                }
-                stage.cut(left, top, right, bottom, stage.down("sort" + i), goes ? 0xFFD9705F : Stage.AMBER, 5);
-            }
-            stage.tap("sort" + i, left, top, right, bottom, () -> {
-                if (!bad.remove(photo)) bad.add(photo);
-                redraw.run();
-            });
-        }
-        stage.endScroll(y + (sorted.size() + 2) / 3 * 220);
-        boolean every = bad.size() == sorted.size();
-        stage.button("every", every ? "Mark none" : "Mark all", LEFT, NAV - 14, 412, 1046, false, 28, () -> {
-            if (every) bad.clear();
-            else bad.addAll(sorted);
-            redraw.run();
-        });
-        String what = bad.isEmpty() ? "Keep all " + sorted.size() : every ? "Delete all " + sorted.size() : "Delete " + bad.size() + ", keep " + (sorted.size() - bad.size());
-        stage.button("sorted", what, 431, NAV - 14, RIGHT, 1046, true, 30, () -> {
-            List<Album.Photo> gone = List.copyOf(bad);
-            sorted = null;
-            bad.clear();
-            if (gone.isEmpty()) {
-                redraw.run();
-                return;
-            }
-            change(() -> {
-                for (Album.Photo photo : gone) album.delete(photo);
-            }, gone.size() == 1 ? "1 picture deleted" : gone.size() + " pictures deleted");
-        });
+        if (card.open() != null) stage.writeRight("Tap to read", 1178, t + 106, 24, Shapes.SOFT_TEXT);
     }
 
     /** Where the story was, for a player who comes back to it. */
@@ -1069,12 +955,9 @@ final class Pages {
             stage.rewind("filters");
         });
         List<Shot> all = mine ? ownShots : gameShots;
-        // What the app took by itself is apart from the player's own.
-        List<Shot> chosen = new ArrayList<>(all);
-        chosen.removeIf(Shot::watched);
         Set<String> filters = new LinkedHashSet<>();
         for (GameBook.Person who : book.met) if (!tagged(all, who.key()).isEmpty()) filters.add(who.key());
-        for (String other : new String[] {Shot.WATCHED, Shot.PLACES, Shot.STORY, Shot.ENEMIES}) if (!tagged(all, other).isEmpty()) filters.add(other);
+        for (String other : new String[] {Shot.PLACES, Shot.STORY, Shot.ENEMIES}) if (!tagged(all, other).isEmpty()) filters.add(other);
         if (filter != null && !filters.contains(filter)) filter = null;
         stage.scroll("filters", LEFT, 236, RIGHT, 304, true);
         int x = LEFT;
@@ -1082,7 +965,7 @@ final class Pages {
         for (String each : filters) x = filter(x, each, book.person(each) == null ? each : book.person(each).name());
         stage.endScroll(x - 12);
 
-        List<Shot> shots = filter == null ? chosen : tagged(all, filter);
+        List<Shot> shots = filter == null ? all : tagged(all, filter);
         stage.scroll("grid", 0, 318, Stage.WIDTH, 876, false);
         int y = 320;
         for (int i = 0; i < shots.size(); ++i) {
@@ -1095,23 +978,13 @@ final class Pages {
             stage.writeMiddle(mine ? "No photos of yours yet. The camera below takes one, during movies too." : "Pictures appear here as you play.",
                 Stage.WIDTH / 2, 580, 30, Shapes.SOFT_TEXT, false, 1150);
         }
-        stage.button("slides", "Slideshow", LEFT, 888, camera == null ? 612 : 412, 952, false, 26, () -> {
+        stage.button("slides", "Slideshow", LEFT, 888, 612, 952, false, 26, () -> {
             slides = !(ownShots.isEmpty() && gameShots.isEmpty());
             slide = 0;
             slideSince = now;
             redraw.run();
         });
-        if (mine && Shot.WATCHED.equals(filter)) stage.button("own", "Delete bad ones", camera == null ? 628 : 431, 888, camera == null ? RIGHT : 809, 952, false, 26, () -> {
-            List<Album.Photo> photos = new ArrayList<>();
-            for (Shot each : shots) photos.add(each.photo());
-            sorting(photos).run();
-        });
-        else stage.button("own", "Add my own", camera == null ? 628 : 431, 888, camera == null ? RIGHT : 809, 952, false, 26, this::add);
-        if (camera != null) stage.button("scenes", "Movie photos: " + (scenes ? "on" : "off"), 828, 888, RIGHT, 952, scenes, 26, () -> {
-            scenes = !scenes;
-            store.edit().putBoolean(SCENES, scenes).apply();
-            say(scenes ? "Takes photos during movies. You delete the bad ones after." : "No more pictures of movies");
-        });
+        stage.button("own", "Add my own", 628, 888, RIGHT, 952, false, 26, this::add);
     }
 
     private int filter(int x, String tag, String name) {
