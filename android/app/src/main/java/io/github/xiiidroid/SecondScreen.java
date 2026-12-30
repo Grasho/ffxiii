@@ -11,6 +11,7 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.Display;
+import android.view.SurfaceView;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -30,6 +31,7 @@ final class SecondScreen implements DisplayManager.DisplayListener {
     private final CompanionSource source;
     private Presentation window;
     private CompanionView view;
+    private Camera camera;
     private boolean resumed;
 
     /** Where the game's state comes from; the native half of the game, or an example. */
@@ -38,6 +40,9 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         String read();
 
         void shift(int paradigm);
+
+        /** Where the game draws, for photos of it; null if there is none. */
+        SurfaceView surface();
     }
 
     SecondScreen(Activity activity, CompanionSource source) {
@@ -87,7 +92,11 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         }
         if (window != null && window.getDisplay().getDisplayId() == display.getDisplayId()) return;
         close();
-        view = new CompanionView(activity, new MapPieces(LauncherActivity.gameDir(activity)), source::shift);
+        Album album = new Album(activity);
+        SurfaceView game = source.surface();
+        if (game != null) camera = new Camera(game, album);
+        view = new CompanionView(activity, new GameFiles(LauncherActivity.gameDir(activity)), GameLanguage.selected(activity).files,
+            album, camera == null ? null : camera::take, StartPicture.preferences(activity), source::shift);
         window = new Screen(activity, display, view);
         try {
             window.show();
@@ -104,6 +113,8 @@ final class SecondScreen implements DisplayManager.DisplayListener {
         handler.removeCallbacks(poll);
         if (window != null) window.dismiss();
         if (view != null) view.close();
+        if (camera != null) camera.close();
+        camera = null;
         window = null;
         view = null;
     }

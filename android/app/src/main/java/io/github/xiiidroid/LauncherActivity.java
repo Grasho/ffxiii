@@ -2,6 +2,7 @@ package io.github.xiiidroid;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -35,7 +36,11 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /** The start screen: picture, start button, options. Works with a gamepad and by touch. */
 public final class LauncherActivity extends ScreenActivity {
@@ -44,6 +49,10 @@ public final class LauncherActivity extends ScreenActivity {
     private static final int PICK_BACKUP = 3;
     private static final int SAVE_LOGS = 4;
     private static final int PICK_DRIVER = 5;
+    private static final int PICK_PHOTOS = 6;
+    /** Who a picture shows, as the album stores it; R.array.photo_people has the same order. */
+    private static final String[] PEOPLE = {
+        "Lightning", "Sazh", "Snow", "Vanille", "Hope", "Fang", "Serah", "Story", "Places" };
 
     /** Saves or logs are being copied. Static: the screen may be closed and opened again meanwhile. */
     private static volatile boolean copying;
@@ -254,6 +263,9 @@ public final class LauncherActivity extends ScreenActivity {
         saves.addView(button(R.string.saves_restore, 14, false, v -> pickFile(PICK_BACKUP)), second);
         list.addView(saves, row(42, 6));
 
+        list.addView(heading(R.string.photos_title));
+        list.addView(button(R.string.photos_add, 14, false, v -> pickPhotos()), row(42, 6));
+
         list.addView(heading(R.string.report_title));
         list.addView(button(R.string.report_logs, 14, false, v -> create(SAVE_LOGS, "logs")), row(42, 6));
 
@@ -327,6 +339,10 @@ public final class LauncherActivity extends ScreenActivity {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == PICK_PHOTOS) {
+            if (result == RESULT_OK && data != null) askWho(data);
+            return;
+        }
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
         if (uri == null) return;
         if (request == PICK_BACKUP) confirmRestore(uri);
@@ -350,8 +366,56 @@ public final class LauncherActivity extends ScreenActivity {
         }, "start picture").start();
     }
 
+    private void pickPhotos() {
+        if (copying) return;
+        ask(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), PICK_PHOTOS);
+    }
+
+    private void askWho(Intent data) {
+        List<Uri> pictures = new ArrayList<>();
+        ClipData many = data.getClipData();
+        if (many != null) for (int i = 0; i < many.getItemCount(); ++i) pictures.add(many.getItemAt(i).getUri());
+        else if (data.getData() != null) pictures.add(data.getData());
+        if (pictures.isEmpty()) return;
+        boolean[] chosen = new boolean[PEOPLE.length];
+        new AlertDialog.Builder(this).setTitle(R.string.photos_who)
+            .setMultiChoiceItems(R.array.photo_people, chosen, (dialog, which, on) -> chosen[which] = on)
+            .setPositiveButton(R.string.photos_import, (dialog, which) -> {
+                Set<String> tags = new LinkedHashSet<>();
+                for (int i = 0; i < PEOPLE.length; ++i) if (chosen[i]) tags.add(PEOPLE[i]);
+                addPhotos(pictures, tags);
+            })
+            .setNegativeButton(android.R.string.cancel, null).show();
+    }
+
+    private void addPhotos(List<Uri> pictures, Set<String> tags) {
+        if (copying) return;
+        copying = true;
+        Context app = getApplicationContext();
+        new Thread(() -> {
+            int added = 0;
+            try {
+                Album album = new Album(app);
+                for (Uri uri : pictures) {
+                    try (InputStream input = app.getContentResolver().openInputStream(uri)) {
+                        if (input == null) throw new IOException("cannot read " + uri);
+                        album.add(input, tags);
+                        ++added;
+                    } catch (IOException | RuntimeException e) {
+                        Log.w("xiii", "cannot add a picture", e);
+                    }
+                }
+            } finally {
+                copying = false;
+            }
+            String message = app.getString(R.string.photos_added, added, pictures.size());
+            runOnUiThread(() -> Toast.makeText(app, message, Toast.LENGTH_LONG).show());
+        }, "add pictures").start();
+    }
+
     private void backUp() {
-        if (Backup.hasSaves(userDir(this))) create(SAVE_BACKUP, "saves");
+        if (Backup.hasSaves(userDir(this)) || Backup.hasPictures(Album.directory(this))) create(SAVE_BACKUP, "saves");
         else say(R.string.saves_none);
     }
 
@@ -382,7 +446,7 @@ public final class LauncherActivity extends ScreenActivity {
             try {
                 OutputStream output = getContentResolver().openOutputStream(uri);
                 if (output == null) throw new IOException("cannot write " + uri);
-                if (saves) Backup.saves(userDir(this), output);
+                if (saves) Backup.saves(userDir(this), Album.directory(this), output);
                 else Backup.logs(Logs.directory(this), "XIII Droid " + version() + ", " + Logs.device() + "\n", output);
             } catch (IOException | RuntimeException e) {
                 // Half a file must not look like a backup.
@@ -407,7 +471,8 @@ public final class LauncherActivity extends ScreenActivity {
             try (InputStream input = getContentResolver().openInputStream(uri)) {
                 if (input == null) throw new IOException("cannot read " + uri);
                 File user = userDir(this);
-                Backup.restore(input, user, new File(user.getParentFile(), "user.before-" + time()));
+                Backup.restore(input, user, new File(user.getParentFile(), "user.before-" + time()),
+                    Album.directory(this));
             }
         });
     }

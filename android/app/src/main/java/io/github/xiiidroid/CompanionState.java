@@ -7,7 +7,7 @@ import java.util.List;
  * What the second screen shows, read from the text that src/companion.cpp writes: one thing per
  * line, its parts separated by tabs. What the game does not tell is missing and is not drawn.
  * <pre>
- * mode      battle | field
+ * mode      battle | field | scene (neither, such as a movie)
  * enemy     name, health, full health, chain (percent), stagger point (percent, empty
  *           while the player does not know it), 1 while staggered
  * element   name, weak | normal | halves | resists | immune | absorbs | unknown
@@ -18,10 +18,12 @@ import java.util.List;
  * map       zone, x, z of the player, the way they face in degrees (0 to the right, 90 down)
  * piece     name of its picture, x, z of its corner (MapPieces)
  * mark      goal | foe | party | save, x, z
+ * book      the bits of the unlocked articles (GameBook.Unlocked)
+ * known     what the player knows of the enemies, number:bits for each
  * </pre>
  */
 final class CompanionState {
-    enum Mode { NONE, BATTLE, FIELD }
+    enum Mode { NONE, BATTLE, FIELD, SCENE }
 
     record Bar(String name, long now, long full) {
         float part() {
@@ -52,6 +54,8 @@ final class CompanionState {
     final Place place;
     final List<Piece> pieces = new ArrayList<>();
     final List<Mark> marks = new ArrayList<>();
+    /** Null while no game is loaded. */
+    final GameBook.Unlocked book;
     private final String source;
 
     static CompanionState parse(String text) {
@@ -63,14 +67,19 @@ final class CompanionState {
         Mode mode = Mode.NONE;
         Enemy enemy = null;
         boolean canShift = false;
-        String area = null, areaPart = null;
+        String area = null, areaPart = null, book = null, known = null;
         Place place = null;
         for (String line : text.split("\n")) {
             String[] part = line.split("\t", -1);
             // A line that does not make sense is left out, not shown wrong.
             try {
                 switch (part[0]) {
-                    case "mode" -> mode = part[1].equals("battle") ? Mode.BATTLE : part[1].equals("field") ? Mode.FIELD : Mode.NONE;
+                    case "mode" -> mode = switch (part[1]) {
+                        case "battle" -> Mode.BATTLE;
+                        case "field" -> Mode.FIELD;
+                        case "scene" -> Mode.SCENE;
+                        default -> Mode.NONE;
+                    };
                     case "enemy" -> enemy = new Enemy(new Bar(part[1], Long.parseLong(part[2]), Long.parseLong(part[3])),
                         Float.parseFloat(part[4]), part[5].isEmpty() ? Float.NaN : Float.parseFloat(part[5]), part[6].equals("1"));
                     case "element" -> elements.add(new Element(part[1], part[2]));
@@ -86,6 +95,8 @@ final class CompanionState {
                         Float.parseFloat(part[3]), part[4].isEmpty() ? null : Float.valueOf(part[4]));
                     case "piece" -> pieces.add(new Piece(part[1], Integer.parseInt(part[2]), Integer.parseInt(part[3])));
                     case "mark" -> marks.add(new Mark(part[1], Integer.parseInt(part[2]), Integer.parseInt(part[3])));
+                    case "book" -> book = part[1];
+                    case "known" -> known = line.substring(6);
                     default -> { }
                 }
             } catch (ArrayIndexOutOfBoundsException | NumberFormatException ignored) {
@@ -98,6 +109,7 @@ final class CompanionState {
         this.area = area;
         this.part = areaPart == null || areaPart.isEmpty() ? null : areaPart;
         this.place = place;
+        this.book = book == null ? null : new GameBook.Unlocked(book, known);
     }
 
     boolean same(CompanionState other) {

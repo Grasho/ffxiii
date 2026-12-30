@@ -543,6 +543,38 @@ void AddMap(std::string& out, const CompanionRead& read) {
   AddPlace(out, read);
 }
 
+// What the player has unlocked in the game's own datalog: one bit for each entry of
+// auto_clip.wdb, and what Libra and the fights have shown of each entry of monster_book.wdb.
+constexpr uint32_t kBook = 0x82BF9CA4, kBookEntries = 4 * 41, kBookWords = 28;
+constexpr uint32_t kBookFoes = 14284, kBookFoeCount = 322;
+
+// False while no game is loaded: a new game starts with its first entry.
+bool AddBook(std::string& out, const CompanionRead& read) {
+  const auto book = U32(read, kBook);
+  if (!book || !*book) return false;
+  std::array<uint8_t, 4 * kBookWords> entries;
+  std::array<uint8_t, 8 * kBookFoeCount> foes;
+  if (!read(*book + kBookEntries, entries.data(), entries.size())) return false;
+  if (std::all_of(entries.begin(), entries.end(), [](uint8_t byte) { return byte == 0; })) return false;
+  char part[40];
+  out += "book\t";
+  for (uint32_t i = 0; i < kBookWords; ++i) {
+    std::snprintf(part, sizeof(part), "%08x", unsigned(Word(&entries[4 * i])));
+    out += part;
+  }
+  out += '\n';
+  if (!read(*book + kBookFoes, foes.data(), foes.size())) return true;
+  out += "known";
+  for (uint32_t i = 0; i < kBookFoeCount; ++i) {
+    const uint32_t high = Word(&foes[8 * i]), low = Word(&foes[8 * i + 4]);
+    if (!(high | low)) continue;
+    std::snprintf(part, sizeof(part), "\t%u:%08x%08x", unsigned(i), unsigned(high), unsigned(low));
+    out += part;
+  }
+  out += '\n';
+  return true;
+}
+
 }  // namespace
 
 std::string CompanionStateText(const CompanionRead& read) {
@@ -558,8 +590,10 @@ std::string CompanionStateText(const CompanionRead& read) {
     AddMap(out, read);
   }
   AddParadigms(out, read, battle ? int32_t(*active) : -1);
-  if (out.empty()) return out;
-  return (battle ? "mode\tbattle\n" : "mode\tfield\n") + out;
+  const bool playing = !out.empty();
+  // A movie has no map, but it can be photographed and the book stays open.
+  if (!AddBook(out, read) && !playing) return out;
+  return (battle ? "mode\tbattle\n" : playing ? "mode\tfield\n" : "mode\tscene\n") + out;
 }
 
 }  // namespace xiii

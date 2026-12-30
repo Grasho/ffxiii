@@ -60,6 +60,11 @@ public final class RuntimeActivity extends SDLActivity {
                 Log.w("xiii", "no paradigm shift", e);
             }
         }
+
+        @Override
+        public android.view.SurfaceView surface() {
+            return mSurface;
+        }
     }
 
     @Override

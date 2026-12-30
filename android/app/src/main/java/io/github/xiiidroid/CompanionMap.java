@@ -202,8 +202,8 @@ final class CompanionMap {
         reader.execute(() -> {
             Bitmap bitmap;
             try {
-                MapPieces.Picture read = files.read(zone, name);
-                bitmap = Bitmap.createBitmap(read.argb(), read.side(), read.side(), Bitmap.Config.ARGB_8888);
+                GameFiles.Picture read = files.read(zone, name);
+                bitmap = Bitmap.createBitmap(read.argb(), read.width(), read.height(), Bitmap.Config.ARGB_8888);
             } catch (IOException | RuntimeException e) {
                 Log.w("xiii", "no map piece " + key, e);
                 return;
