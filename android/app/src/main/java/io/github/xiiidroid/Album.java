@@ -32,7 +32,10 @@ import java.util.Set;
  * text index: "p name time imported tags" and "c person name" lines, tab separated. Backup.java merges it.
  */
 final class Album {
-    /** tags: person keys such as "Lightning", "Snow", or "Story", "Places". */
+    /** The tag of the pictures the app took by itself during a movie, and how the chapter's begins. */
+    static final String SCENE = "@Scene", CHAPTER = "@Chapter ";
+
+    /** tags: person keys such as "Lightning", "Snow", or "Story", "Places", and those with an @. */
     record Photo(File file, File thumb, long time, Set<String> tags, boolean imported) {}
 
     private static final int MAX_SIDE = 3840;
@@ -82,11 +85,11 @@ final class Album {
     }
 
     /** A photo of the game, as it is. */
-    Photo save(Bitmap picture) throws IOException {
+    Photo save(Bitmap picture, Set<String> tags) throws IOException {
         File part = part();
         try {
             write(picture, Bitmap.CompressFormat.JPEG, 95, part);
-            return keep(part, ".jpg", picture, Collections.emptySet(), false);
+            return keep(part, ".jpg", picture, tags, false);
         } finally {
             part.delete();
         }

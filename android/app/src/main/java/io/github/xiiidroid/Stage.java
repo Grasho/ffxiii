@@ -339,6 +339,10 @@ final class Stage {
 
     /** The frame and the two missing corners of a plate, over a picture that filled it. */
     void cut(float l, float t, float r, float b, boolean down) {
+        cut(l, t, r, b, down, FRAME, 2);
+    }
+
+    void cut(float l, float t, float r, float b, boolean down, int color, float width) {
         corner(l, t, 24);
         corner(r, b, -24);
         shape.rewind();
@@ -349,9 +353,9 @@ final class Stage {
         shape.lineTo(l + 1, b - 1);
         shape.lineTo(l + 1, t + 24);
         shape.close();
-        fill.setColor(down ? Shapes.ACCENT : FRAME);
+        fill.setColor(down ? Shapes.ACCENT : color);
         fill.setStyle(Paint.Style.STROKE);
-        fill.setStrokeWidth(down ? 5 : 2);
+        fill.setStrokeWidth(down ? 5 : width);
         canvas.drawPath(shape, fill);
         fill.setStyle(Paint.Style.FILL);
     }
@@ -413,7 +417,7 @@ final class Stage {
     void origin(boolean mine, float l, float b) {
         String what = mine ? "Mine" : "Game";
         float wide = measure(what, 21, true) + 24;
-        rect(l, b - 34, l + wide, b, mine ? Shapes.ACCENT : 0xD0061226);
+        rect(l, b - 34, l + wide, b, mine ? AMBER : 0xD0061226);
         write(what, l + 12, b - 10, 21, mine ? Shapes.INK : Shapes.TEXT, true, 200);
     }
 }

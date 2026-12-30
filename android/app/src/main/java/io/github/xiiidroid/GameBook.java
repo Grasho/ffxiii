@@ -77,6 +77,7 @@ final class GameBook {
 
     private final List<Entry> all = new ArrayList<>();
     private final Map<Integer, Beast> beasts = new HashMap<>();
+    private final Map<String, Integer> numbers = new HashMap<>();
     private final Map<String, String> texts = new HashMap<>();
     private Unlocked unlocked = new Unlocked("", "");
 
@@ -119,6 +120,7 @@ final class GameBook {
             if ((look & 63) == HIDDEN || foe == null || foe.length < 76) continue;
             String name = texts.get(spec.text(foe[2]));
             if (name == null || name.isEmpty()) continue;
+            numbers.put(row.getKey(), own);
             beasts.put(own, new Beast(own, name, look >> 15 & 0x1FF, foe[4], foe[73] & 0xFFFF, foe[74] >>> 28 | foe[75] << 4));
         }
         texts.keySet().removeIf(key -> !key.startsWith("$atar_chpt_"));
@@ -178,6 +180,16 @@ final class GameBook {
             else if ((beast.elements >>> (4 * i) & 15) == 1) weak.add(ELEMENTS[i]);
         }
         return new Foe(beast.number, beast.name, beast.picture, beast.health, (lines >> 6 & 1) != 0 ? beast.stagger : 0, weak, every);
+    }
+
+    /** Of an enemy, by the id the game has for it; null for those without a page, such as the parts of others. */
+    Integer beast(String id) {
+        return numbers.get(id);
+    }
+
+    String foe(int number) {
+        Beast beast = beasts.get(number);
+        return beast == null ? "" : beast.name;
     }
 
     /** The unlocked articles of a category, in the game's order. */

@@ -15,7 +15,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 /**
@@ -42,9 +41,11 @@ final class CompanionView extends View {
     private long askedAt;
     private final CompanionMap map;
     private final Rect mapCard = new Rect();
+    /** The paradigms are shown in place of the map. */
+    private boolean deck;
 
     /** language: of the game's texts, see GameBook. camera: null where there is none. */
-    CompanionView(Context context, GameFiles files, String language, Album album, Consumer<Consumer<Album.Photo>> camera,
+    CompanionView(Context context, GameFiles files, String language, Album album, Pages.Shutter camera,
         SharedPreferences store, IntConsumer shift) {
         super(context);
         map = new CompanionMap(new MapPieces(files), this::invalidate);
@@ -66,6 +67,7 @@ final class CompanionView extends View {
 
     /** No picture is read any more. */
     void close() {
+        pages.close();
         map.close();
         pictures.close();
     }
@@ -74,6 +76,7 @@ final class CompanionView extends View {
         boolean waited = asked >= 0 && (now - askedAt > ASKED_MS || active(next) == asked);
         if (waited) asked = -1;
         pages.tick(now);
+        pages.follow(next, now);
         if (next.same(state) && !waited) return;
         state = next;
         map.follow(next);
@@ -93,6 +96,7 @@ final class CompanionView extends View {
         stage.begin(canvas, SystemClock.uptimeMillis());
         int bottom = Math.round(getHeight() / scale) - EDGE;
         if (state.mode == CompanionState.Mode.BATTLE) {
+            deck = false;
             battle(bottom);
             pages.message();
             return;
@@ -215,7 +219,11 @@ final class CompanionView extends View {
             top += 104 + GAP;
         }
         if (state.place == null) {
-            if (!state.paradigms.isEmpty()) paradigms(top, bottom);
+            if (!state.paradigms.isEmpty()) deck(top, bottom, false);
+            return;
+        }
+        if (deck && !state.paradigms.isEmpty()) {
+            deck(top, bottom, true);
             return;
         }
         stage.rect(EDGE, top, WIDTH - EDGE, bottom, FRAME);
@@ -223,6 +231,44 @@ final class CompanionView extends View {
         stage.rect(mapCard.left, mapCard.top, mapCard.right, mapCard.bottom, EMPTY);
         map.draw(canvas, mapCard, state);
         legend(canvas, bottom - 32);
+        if (!state.paradigms.isEmpty()) {
+            int right = mapCard.right - 14, y = mapCard.top + 14;
+            stage.button("deck", "Paradigms", right - 210, y, right, y + 64, false, 27, () -> {
+                deck = true;
+                invalidate();
+            });
+        }
+    }
+
+    /** Outside a battle: who plays what in each paradigm. Only to look at. */
+    private void deck(int top, int bottom, boolean map) {
+        stage.write("PARADIGMS   change them in the game's menu", EDGE, top + 42, 26, Shapes.SOFT_TEXT, false, 900);
+        if (map) {
+            stage.button("map again", "Map", (int) WIDTH - EDGE - 170, top, (int) WIDTH - EDGE, top + 62, false, 27, () -> {
+                deck = false;
+                invalidate();
+            });
+        }
+        top += 76;
+        int height = Math.min(262, (bottom - top - GAP * 2) / 3), width = ((int) WIDTH - 2 * EDGE - GAP) / 2;
+        for (int i = 0; i < state.paradigms.size() && i < CARDS; ++i) {
+            CompanionState.Paradigm paradigm = state.paradigms.get(i);
+            int l = EDGE + i % 2 * (width + GAP), t = top + i / 2 * (height + GAP), r = l + width, b = t + height;
+            stage.plate(l, t, r, b, false, false);
+            if (paradigm.active()) {
+                stage.cut(l, t, r, b, false, AMBER, 4);
+                stage.writeRight("In use", r - PAD, t + 50, 24, AMBER);
+            }
+            stage.write(paradigm.name(), l + PAD, t + 54, 33, Shapes.TEXT, true, width - 2 * PAD - (paradigm.active() ? 90 : 0));
+            int each = (width - 2 * PAD + 10) / Math.max(1, paradigm.roles().size());
+            for (int k = 0; k < paradigm.roles().size(); ++k) {
+                int x = l + PAD + k * each, y = b - 116;
+                String role = paradigm.roles().get(k);
+                stage.rect(x, y, x + each - 10, y + 52, color(role));
+                stage.writeMiddle(role, x + (each - 10) / 2f, y + 37, 29, 0xFFFFFFFF, true, each - 10);
+                if (k < state.team().size()) stage.writeMiddle(state.team().get(k), x + (each - 10) / 2f, y + 88, 26, Shapes.SOFT_TEXT, false, each - 10);
+            }
+        }
     }
 
     /** What the marks are, for those there are now. */

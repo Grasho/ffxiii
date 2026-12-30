@@ -10,6 +10,7 @@ import android.util.Log;
 import android.view.PixelCopy;
 import android.view.SurfaceView;
 import java.io.IOException;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /** Takes a photo of the game's surface into the album, off the main thread and one at a time. */
@@ -35,7 +36,7 @@ final class Camera {
      * For the main thread. {@code done} runs there, with null when it failed. A tap while the last photo is
      * still being saved is ignored.
      */
-    synchronized void take(Consumer<Album.Photo> done) {
+    synchronized void take(Set<String> tags, Consumer<Album.Photo> done) {
         if (busy || closed) return;
         busy = true;
         Rect size = game.getHolder().getSurfaceFrame();
@@ -45,7 +46,7 @@ final class Camera {
                 if (bitmap == null || bitmap.getWidth() != width || bitmap.getHeight() != height) {
                     bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
                 }
-                PixelCopy.request(game, bitmap, result -> save(result, done), worker);
+                PixelCopy.request(game, bitmap, result -> save(result, tags, done), worker);
             } catch (RuntimeException | OutOfMemoryError e) {
                 // No surface just now (size 0, or the screen is off).
                 Log.w("xiii", "cannot take a photo", e);
@@ -54,11 +55,12 @@ final class Camera {
         });
     }
 
-    private void save(int result, Consumer<Album.Photo> done) {
+    private void save(int result, Set<String> tags, Consumer<Album.Photo> done) {
         Album.Photo photo = null;
         if (result == PixelCopy.SUCCESS) {
             try {
-                photo = album.save(bitmap);
+                // A movie fades in and out: nobody wants the black in between.
+                if (!tags.contains(Album.SCENE) || !plain(bitmap)) photo = album.save(bitmap, tags);
             } catch (IOException | RuntimeException | OutOfMemoryError e) {
                 Log.w("xiii", "cannot save the photo", e);
             }
@@ -66,6 +68,19 @@ final class Camera {
             Log.w("xiii", "cannot take a photo: " + result);
         }
         finish(photo, done);
+    }
+
+    /** One colour, or nearly. */
+    private static boolean plain(Bitmap picture) {
+        int least = 255, most = 0;
+        for (int y = 1; y < 12; ++y) {
+            for (int x = 1; x < 20; ++x) {
+                int green = picture.getPixel(picture.getWidth() * x / 20, picture.getHeight() * y / 12) >> 8 & 255;
+                least = Math.min(least, green);
+                most = Math.max(most, green);
+            }
+        }
+        return most - least < 32;
     }
 
     private synchronized void finish(Album.Photo photo, Consumer<Album.Photo> done) {

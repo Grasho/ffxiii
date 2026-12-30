@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -35,8 +36,12 @@ constexpr uint32_t kSave = 0x82BF9CC0;
 constexpr uint32_t kPartyInUse = 0xBC0;
 constexpr uint32_t kParties = 0x3C, kPartySize = 508, kPartyCount = 4;
 // In a party: the members' ids, how many there are, then the paradigm deck.
-constexpr uint32_t kMembers = 0x44, kMemberCount = 0x59;
+constexpr uint32_t kMembers = 0x44, kMemberCount = 0x59, kParadigmSet = 0x5C;
 constexpr uint32_t kDeck = 0x7C, kParadigmSize = 48, kParadigms = 6;
+
+// Everybody the game knows; a member's id is a number of this list, times 65536.
+constexpr uint32_t kPeople = 0x8BE0, kPersonSize = 0xF30, kPersonId = 0xC58, kPersonName = 0x30;
+constexpr int32_t kPeopleCount = 18;
 
 // By the game's own number, from its table of role names at 0x82A659AC.
 constexpr std::array<const char*, 6> kRoles{"SEN", "COM", "RAV", "SYN", "SAB", "MED"};
@@ -412,6 +417,41 @@ void AddParty(std::string& out, const CompanionRead& read, std::vector<Actor> ac
   }
 }
 
+// Everyone the party fights now, those already beaten too, by the ids of monster_book.wdb.
+void AddFoes(std::string& out, const CompanionRead& read, const std::vector<Actor>& actors) {
+  std::string foes;
+  for (const Actor& actor : actors) {
+    const auto at = actor.kind == 1 ? U32(read, actor.record) : std::nullopt;
+    char id[16] = {};
+    if (!at || !*at || !read(*at, id, sizeof(id) - 1)) continue;
+    const std::string name = id;
+    if (name.empty() || !std::all_of(name.begin(), name.end(), [](unsigned char c) { return std::isalnum(c) || c == '_'; })) continue;
+    foes += '\t' + name;
+  }
+  if (!foes.empty()) out += "foes" + foes + '\n';
+}
+
+// Who plays the roles of a paradigm, in the order of the roles; empty if the game says something else.
+std::string Team(const CompanionRead& read, uint32_t save, uint32_t party, int members) {
+  constexpr std::array<std::pair<const char*, const char*>, 8> kNames{{{"lightning", "$pc_000"}, {"snow", "$pc_001"},
+      {"sazz", "$pc_002"}, {"hope", "$pc_003"}, {"vanira", "$pc_004"}, {"fang", "$pc_005"}, {"gado", "$pc_006"},
+      {"lebro", "$pc_007"}}};
+  std::string team = "team";
+  for (int slot = 0; slot < members; ++slot) {
+    const auto id = U32(read, party + kMembers + 4 * slot);
+    if (!id || *id & 0xFFFF || int32_t(*id >> 16) >= kPeopleCount) return {};
+    const uint32_t person = save + kPeople + kPersonSize * (*id >> 16);
+    char key[16] = {};
+    if (U32(read, person + kPersonId) != id || !read(person + kPersonName, key, sizeof(key) - 1)) return {};
+    const auto known = std::find_if(kNames.begin(), kNames.end(), [&](const auto& name) { return std::string_view(name.first) == key; });
+    const std::string name = known == kNames.end() ? std::string() : Text(read, known->second);
+    if (name.empty()) return {};
+    team += '\t' + name;
+  }
+  return team + '\n';
+}
+
+// active: the one in use in a battle, or -1 outside it, where the party's own setting counts.
 void AddParadigms(std::string& out, const CompanionRead& read, int32_t active) {
   const auto save = U32(read, kSave);
   if (!save || !*save) return;
@@ -420,6 +460,7 @@ void AddParadigms(std::string& out, const CompanionRead& read, int32_t active) {
   const uint32_t party = *save + kParties + kPartySize * *in_use;
   int8_t members;
   if (!read(party + kMemberCount, &members, 1) || members < 1 || members > 3) return;
+  if (int8_t set; active < 0 && read(party + kParadigmSet, &set, 1)) active = set;
   std::string deck;
   int filled = 0;
   for (uint32_t i = 0; i < kParadigms; ++i) {
@@ -444,7 +485,7 @@ void AddParadigms(std::string& out, const CompanionRead& read, int32_t active) {
   }
   // The game sets one up before chapter 3 explains paradigms, and does not show it: there is
   // nothing to shift to.
-  if (filled > 1) out += deck;
+  if (filled > 1) out += deck + Team(read, *save, party, members);
 }
 
 // A place on the map; nothing for what cannot be one.
@@ -586,6 +627,7 @@ std::string CompanionStateText(const CompanionRead& read) {
   if (battle) {
     AddEnemy(out, read, actors, U32(read, *window + kTarget).value_or(0));
     AddParty(out, read, actors);
+    AddFoes(out, read, actors);
   } else {
     AddMap(out, read);
   }

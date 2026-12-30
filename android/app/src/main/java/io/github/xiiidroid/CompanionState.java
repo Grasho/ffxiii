@@ -47,6 +47,10 @@ final class CompanionState {
     final Enemy enemy;
     final List<Element> elements = new ArrayList<>();
     final List<Paradigm> paradigms = new ArrayList<>();
+    /** Who plays the roles of the paradigms, in their order; empty when not known. */
+    private List<String> team = List.of();
+    /** Whom the party fights, by the ids of the game's enemy book. */
+    private List<String> foes = List.of();
     final List<Bar> party = new ArrayList<>();
     final boolean canShift;
     final String area;
@@ -86,6 +90,8 @@ final class CompanionState {
                     case "paradigm" -> paradigms.add(new Paradigm(Integer.parseInt(part[1]), part[2],
                         List.of(part[3].split(",")), part[4].equals("1")));
                     case "member" -> party.add(new Bar(part[1], Long.parseLong(part[2]), Long.parseLong(part[3])));
+                    case "team" -> team = List.of(part).subList(1, part.length);
+                    case "foes" -> foes = List.of(part).subList(1, part.length);
                     case "shift" -> canShift = part[1].equals("1");
                     case "area" -> {
                         area = part[1];
@@ -110,6 +116,14 @@ final class CompanionState {
         this.part = areaPart == null || areaPart.isEmpty() ? null : areaPart;
         this.place = place;
         this.book = book == null ? null : new GameBook.Unlocked(book, known);
+    }
+
+    List<String> team() {
+        return team;
+    }
+
+    List<String> foes() {
+        return foes;
     }
 
     boolean same(CompanionState other) {

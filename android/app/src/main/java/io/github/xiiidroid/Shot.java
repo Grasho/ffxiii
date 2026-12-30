@@ -1,16 +1,19 @@
 package io.github.xiiidroid;
 
 import android.graphics.Bitmap;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 /** A picture of the gallery: one of the game's (pair and name) or one of the player's (photo). */
 record Shot(String pair, String name, Album.Photo photo, String title, Set<String> tags) {
-    static final String STORY = "Story", PLACES = "Places", ENEMIES = "Enemies";
+    static final String STORY = "Story", PLACES = "Places", ENEMIES = "Enemies", WATCHED = "Movie scenes";
     private static final String CLIPS = "gui/resident/autoclip/", CLIP = "snap_p01_0", FACES = "gui/resident/system";
     /** The status screen's close-ups, and the art of the title screen. */
     static final String SCENES = "gui/resident/status/status", TITLE = "title";
@@ -44,7 +47,24 @@ record Shot(String pair, String name, Album.Photo photo, String title, Set<Strin
     }
 
     static Shot of(Album.Photo photo) {
-        return new Shot(null, null, photo, String.join(", ", photo.tags()), photo.tags());
+        Set<String> tags = new LinkedHashSet<>(photo.tags());
+        tags.removeIf(tag -> tag.startsWith("@"));
+        String title = String.join(", ", tags);
+        boolean watched = photo.tags().contains(Album.SCENE);
+        if (watched) tags.add(WATCHED);
+        return new Shot(null, null, photo, title.isEmpty() && watched ? "From a movie" : title, tags);
+    }
+
+    boolean watched() {
+        return tags.contains(WATCHED);
+    }
+
+    /** Below the picture: the day and the chapter of the player's own, the title of the game's. */
+    String caption() {
+        if (!mine()) return title;
+        String day = new SimpleDateFormat("d MMM yyyy", Locale.ENGLISH).format(new Date(photo.time()));
+        for (String tag : photo.tags()) if (tag.startsWith(Album.CHAPTER)) return day + "  \u00B7  Chapter " + tag.substring(Album.CHAPTER.length());
+        return photo.imported() ? "Added " + day : day;
     }
 
     static Shot clip(GameBook.Entry entry) {
@@ -67,7 +87,7 @@ record Shot(String pair, String name, Album.Photo photo, String title, Set<Strin
     }
 
     static Shot foe(GameBook.Foe foe) {
-        return new Shot(String.format(java.util.Locale.ROOT, "gui/resident/monster/monster%03d", foe.picture()), "monster", null, foe.name(), Set.of(ENEMIES));
+        return new Shot(String.format(Locale.ROOT, "gui/resident/monster/monster%03d", foe.picture()), "monster", null, foe.name(), Set.of(ENEMIES));
     }
 
     /** Every picture of the game that belongs to something the player has unlocked, each once. */
