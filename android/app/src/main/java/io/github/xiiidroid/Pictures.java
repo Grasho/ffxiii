@@ -8,10 +8,12 @@ import android.os.Process;
 import android.util.Log;
 import java.io.File;
 import java.io.IOException;
+import java.util.Deque;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -38,6 +40,8 @@ final class Pictures {
     private int bytes;
     /** Being read, or not there: asked for only once. */
     private final Set<String> asked = new HashSet<>();
+    /** Still to be read. The latest goes first: it is on the screen, the others may be gone from it. */
+    private final Deque<Runnable> waiting = new ConcurrentLinkedDeque<>();
 
     /** changed: called on the main thread when a picture has arrived. */
     Pictures(GameFiles files, Runnable changed) {
@@ -49,7 +53,7 @@ final class Pictures {
         reader.shutdownNow();
     }
 
-    /** Runs on the pictures' thread, before those asked for later. */
+    /** Runs on the pictures' thread. */
     void run(Runnable work) {
         if (!reader.isShutdown()) reader.execute(work);
     }
@@ -83,7 +87,7 @@ final class Pictures {
     private Bitmap get(String key, Reader source) {
         Bitmap there = ready.get(key);
         if (there != null || reader.isShutdown() || !asked.add(key)) return there;
-        reader.execute(() -> {
+        waiting.addLast(() -> {
             Bitmap bitmap;
             try {
                 bitmap = source.read();
@@ -103,6 +107,8 @@ final class Pictures {
                 changed.run();
             });
         });
+        // One turn for each that waits.
+        reader.execute(() -> waiting.removeLast().run());
         return null;
     }
 }

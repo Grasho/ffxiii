@@ -13,7 +13,7 @@ import java.util.Set;
 
 /** A picture of the gallery: one of the game's (pair and name) or one of the player's (photo). */
 record Shot(String pair, String name, Album.Photo photo, String title, Set<String> tags) {
-    static final String STORY = "Story", PLACES = "Places", ENEMIES = "Enemies", WATCHED = "Movie scenes";
+    static final String STORY = "Story", PLACES = "Places", ENEMIES = "Enemies", WATCHED = "Movie photos";
     private static final String CLIPS = "gui/resident/autoclip/", CLIP = "snap_p01_0", FACES = "gui/resident/system";
     /** The status screen's close-ups, and the art of the title screen. */
     static final String SCENES = "gui/resident/status/status", TITLE = "title";
