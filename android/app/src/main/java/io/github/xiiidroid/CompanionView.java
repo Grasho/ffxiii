@@ -207,19 +207,24 @@ final class CompanionView extends View {
 
     /** What the marks are, for those there are now. */
     private void legend(Canvas canvas, int y) {
-        boolean goal = false, foe = false, party = false;
+        boolean goal = false, save = false, foe = false, party = false;
         for (CompanionState.Mark mark : state.marks) {
             goal |= mark.what().equals("goal");
+            save |= mark.what().equals("save");
             foe |= mark.what().equals("foe");
             party |= mark.what().equals("party");
         }
-        if (!goal && !foe && !party) return;
+        if (!goal && !save && !foe && !party) return;
         fill.setColor(0xE0030A16);
         canvas.drawRect(mapCard.left, y - 32, mapCard.right, mapCard.bottom, fill);
         int x = EDGE + PAD + 8;
         if (goal) {
             map.diamond(canvas, x, y, 13);
             x = label(canvas, "Destination", x, y);
+        }
+        if (save) {
+            map.save(canvas, x, y, 13);
+            x = label(canvas, "Save point", x, y);
         }
         if (foe) {
             map.dot(canvas, x, y, CompanionMap.FOE);

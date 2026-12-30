@@ -128,7 +128,8 @@ const std::map<std::string, const char*, std::less<>> kParadigmNames{
     {"555", "Salvation"},
 };
 
-// The battle's own window. It stays after the first battle; the paradigm is -1 outside battle.
+// The battle's own window. It keeps the last battle's values, the paradigm too, so whether there is
+// a battle now shows in the list of who is in it: the game empties that when a battle ends.
 constexpr uint32_t kBattleWindow = 0x82C01CB8;
 constexpr uint32_t kTarget = 0xBA0, kActiveParadigm = 0xDBC;
 
@@ -161,8 +162,10 @@ constexpr uint32_t kPieces = 7472, kPieceCount = 54, kMarks = 0x1FE4, kMarkCount
 constexpr uint32_t kCornerX = 0x120, kCornerZ = 0x124, kPicture = 0x130, kPictureName = 0x10;
 // In a mark: how it is turned on the screen, its place, what it is, and whether the game shows it.
 constexpr uint32_t kMarkTurn = 0x40, kMarkX = 0xC0, kMarkZ = 0xC4, kMarkKind = 0x100, kMarkShown = 0x109;
+// Another reason not to draw it: bit 4 is set on save points that are not there yet.
+constexpr uint32_t kMarkOff = 0x10A;
 constexpr uint32_t kMarkSize = 0x10C;
-constexpr uint32_t kLeader = 0, kFollower = 2, kFoe = 4, kGoal = 10;
+constexpr uint32_t kLeader = 0, kFollower = 2, kFoe = 4, kSavePoint = 8, kGoal = 10;
 // The game tilts its map away from the player by this much.
 constexpr float kTilt = 0.70710678f, kPi = 3.14159265f;
 
@@ -528,7 +531,8 @@ void AddMap(std::string& out, const CompanionRead& read) {
       continue;
     }
     // The goal counts as hidden while it is off the game's map, where the game points at it.
-    const char* what = kind == kGoal ? "goal" : !shown ? nullptr : kind == kFollower ? "party" : kind == kFoe ? "foe" : nullptr;
+    const char* what = kind == kGoal ? "goal" : !shown ? nullptr : kind == kFollower ? "party" : kind == kFoe ? "foe"
+                       : kind == kSavePoint && !(raw[kMarkOff] & 4) ? "save" : nullptr;
     if (!what || (kind == kGoal && *mark_x == 0 && *mark_z == 0)) continue;
     marks += std::string("mark\t") + what + '\t' + std::to_string(std::lround(*mark_x)) + '\t' + std::to_string(std::lround(*mark_z)) + '\n';
   }
@@ -544,10 +548,10 @@ void AddMap(std::string& out, const CompanionRead& read) {
 std::string CompanionStateText(const CompanionRead& read) {
   const auto window = U32(read, kBattleWindow);
   const auto active = window && *window ? U32(read, *window + kActiveParadigm) : std::nullopt;
-  const bool battle = active && *active < kParadigms;
+  const auto actors = Actors(read);
+  const bool battle = active && *active < kParadigms && !actors.empty();
   std::string out;
   if (battle) {
-    const auto actors = Actors(read);
     AddEnemy(out, read, actors, U32(read, *window + kTarget).value_or(0));
     AddParty(out, read, actors);
   } else {

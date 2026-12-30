@@ -17,7 +17,7 @@ import java.util.List;
  * area      name, name of the part of it
  * map       zone, x, z of the player, the way they face in degrees (0 to the right, 90 down)
  * piece     name of its picture, x, z of its corner (MapPieces)
- * mark      goal | foe | party, x, z
+ * mark      goal | foe | party | save, x, z
  * </pre>
  */
 final class CompanionState {

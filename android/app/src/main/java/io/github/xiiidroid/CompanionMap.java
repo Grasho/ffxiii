@@ -8,6 +8,7 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Typeface;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -25,7 +26,7 @@ import java.util.concurrent.Executors;
  * middle. It does not turn with the camera as the game's does, so that it is easy to read.
  */
 final class CompanionMap {
-    static final int FOE = 0xFFFF6A5C, PARTY = 0xFF6FA8FF, GOAL = 0xFFFFD257;
+    static final int FOE = 0xFFFF6A5C, PARTY = 0xFF6FA8FF, GOAL = 0xFFFFD257, SAVE = 0xFF6FE3C4;
     private static final int TRAIL = 0xCCF0F6FF, OUTLINE = 0xFF02060D;
     /** Of the view's units for one step of the game's world. */
     private static final float SCALE = 6;
@@ -100,7 +101,9 @@ final class CompanionMap {
         }
         trail(canvas, left, top, card);
         for (CompanionState.Mark mark : state.marks) {
-            if (!mark.what().equals("goal")) dot(canvas, left + mark.x() * SCALE, top + mark.z() * SCALE, mark.what().equals("foe") ? FOE : PARTY);
+            float x = left + mark.x() * SCALE, y = top + mark.z() * SCALE;
+            if (mark.what().equals("save")) save(canvas, x, y, 17);
+            else if (!mark.what().equals("goal")) dot(canvas, x, y, mark.what().equals("foe") ? FOE : PARTY);
         }
         for (CompanionState.Mark mark : state.marks) {
             if (mark.what().equals("goal")) goal(canvas, left + mark.x() * SCALE, top + mark.z() * SCALE, card);
@@ -132,6 +135,18 @@ final class CompanionMap {
         canvas.drawCircle(x, y, 13, fill);
         fill.setColor(color);
         canvas.drawCircle(x, y, 10, fill);
+    }
+
+    /** A square with an S, as the game marks a save point. */
+    void save(Canvas canvas, float x, float y, int size) {
+        fill.setColor(OUTLINE);
+        canvas.drawRect(x - size - 3, y - size - 3, x + size + 3, y + size + 3, fill);
+        fill.setColor(SAVE);
+        canvas.drawRect(x - size, y - size, x + size, y + size, fill);
+        fill.setColor(OUTLINE);
+        fill.setTypeface(Typeface.DEFAULT_BOLD);
+        fill.setTextSize(size * 1.7f);
+        canvas.drawText("S", x - fill.measureText("S") / 2, y + size * .62f, fill);
     }
 
     void diamond(Canvas canvas, float x, float y, int size) {
