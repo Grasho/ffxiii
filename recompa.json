@@ -7,9 +7,9 @@
   "type": "recomp",
   "upstream": "https://github.com/rexglue/rexglue-sdk",
   "license": "GPL-3.0",
-  "description": "Plays the Xbox 360 version of Final Fantasy XIII as a native Android app at 60 FPS. The app sets the game up on the device from your own three discs. Menus and subtitles in English, French, German, Italian or Spanish. Early version: only the AYN Thor has been tested, and a Snapdragon chip is needed.",
+  "description": "Plays the Xbox 360 version of Final Fantasy XIII as a native Android app at 60 FPS, with an optional second screen for dual-screen handhelds: map, battle info, characters, story and photos. The app sets the game up on the device from your own three discs. Menus and subtitles in English, French, German, Italian or Spanish. Early version: only the AYN Thor has been tested, and a Snapdragon chip is needed.",
   "genres": ["adventure", "rpg"],
-  "dual_screen": false,
+  "dual_screen": true,
   "asset_pattern": "(?i)^xiii-droid\\.apk$",
   "assets": [
     {

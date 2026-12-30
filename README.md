@@ -11,6 +11,22 @@ Other languages: [Español](docs/LEEME.es.md)
 
 **No game files are included.** You need your own copy of all three discs.
 
+## New: Dual Screen
+
+On a handheld with two screens, such as the AYN Thor, the bottom screen now follows your game. Press
+**Dual Screen** in the main menu to turn it on or off.
+
+- **Map** of where you are, with enemies and save points. It zooms.
+- **Battle:** your party's health, the enemy you are targeting and its stagger bar, and your
+  paradigms. Tap a paradigm to shift.
+- **People, Story, World and Enemies:** a book that fills up as you play. It only shows what you have
+  already unlocked.
+- **Photos:** take a picture of the game with the camera button, and see it next to pictures from the
+  game.
+
+Everything on it is read from your own discs and your own game. The buttons are in English; the
+game's texts follow your game language.
+
 ## Install
 
 1. Put your three disc files (`.iso`) on your device.
@@ -37,10 +53,11 @@ The setup happens once. No PC is needed.
   ones for faster devices. **Options > Graphics driver** can load your own Turnip driver (an
   AdrenoTools `.zip`). These are not tested on other devices yet: please tell us how it runs.
 - **It is an early version.** Only the opening chapter has been played. Movies, battles and saves
-  work there.
+  work there. Paradigms come later in the game, so that part of the second screen is untested.
 - **It can run hot.** Too hot, or the battery empties too fast? Choose 30 FPS in **Options**, or
   limit the processor with an app like [ClusterTune](https://github.com/AurelioB/ClusterTune).
-- **Updates:** install the new version over the old one. Your saves stay.
+- **Updates:** install the new version over the old one. Your saves stay. Coming from 0.1.2 or
+  older, the app prepares the game once more. That takes about 4 minutes on the AYN Thor.
 - **Do not uninstall the app without a backup.** That can delete your saves. Back them up under
   **Options > Saves**.
 
@@ -50,11 +67,6 @@ The setup happens once. No PC is needed.
 - Some ropes and banners flicker.
 - A short sound glitch has been heard, rarely. The cause is not found yet.
 - Movies run at 30 FPS and look softer than the game. That is how they are on the disc.
-
-## Coming soon
-
-- **Bottom screen:** support for the second screen of dual-screen handhelds like the AYN Thor. It is
-  planned, not in the app yet, and has no date.
 
 ## Help
 

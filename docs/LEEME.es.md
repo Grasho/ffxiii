@@ -12,6 +12,21 @@ una aplicación nativa, no en un emulador.
 La aplicación está en inglés, pero el juego puede mostrar los menús y subtítulos en español: elige
 **Español** en **Options > Game language** (idioma del juego). Las voces siguen en inglés.
 
+## Nuevo: doble pantalla
+
+En una consola con dos pantallas, como la AYN Thor, la pantalla inferior ahora acompaña tu partida.
+Pulsa **Dual Screen** (doble pantalla) en el menú principal para activarla o desactivarla.
+
+- **Mapa** de la zona, con enemigos y puntos de guardado. Se puede ampliar.
+- **Combate:** la salud de tu grupo, el enemigo al que apuntas y su barra de aturdimiento, y tus
+  formaciones. Toca una formación para cambiar a ella.
+- **Personajes, historia, mundo y enemigos:** un libro que se completa a medida que juegas. Solo
+  muestra lo que ya has desbloqueado.
+- **Fotos:** haz una foto del juego con el botón de la cámara y mírala junto a las imágenes del juego.
+
+Todo se lee de tus propios discos y de tu partida. Los botones están en inglés; los textos del juego
+siguen el idioma que elijas.
+
 ## Instalación
 
 1. Copia los tres archivos de tus discos (`.iso`) a tu dispositivo.
@@ -38,11 +53,14 @@ La preparación se hace una sola vez. No necesitas un PC.
   (controlador gráfico) puedes cargar tu propio controlador Turnip (un `.zip` de AdrenoTools). Aún no
   se ha probado en otros dispositivos: cuéntanos cómo te va.
 - **Es una versión temprana.** Solo se ha jugado el capítulo inicial. Allí funcionan los vídeos, los
-  combates y las partidas guardadas.
+  combates y las partidas guardadas. Las formaciones llegan más adelante en el juego, así que esa parte
+  de la segunda pantalla está sin probar.
 - **Puede calentarse.** Si se calienta demasiado o la batería dura poco, elige 30 FPS en **Options**
   (opciones) o limita el procesador con una aplicación como
   [ClusterTune](https://github.com/AurelioB/ClusterTune).
 - **Actualizaciones:** instala la versión nueva encima de la anterior. Tus partidas se conservan.
+  Si vienes de la 0.1.2 o anterior, la aplicación prepara el juego una vez más: unos 4 minutos en la
+  AYN Thor.
 - **No desinstales la aplicación sin una copia de seguridad.** Podrías perder tus partidas. Guarda una
   copia en **Options > Saves > Back up**.
 
@@ -52,11 +70,6 @@ La preparación se hace una sola vez. No necesitas un PC.
 - Algunas cuerdas y estandartes parpadean.
 - Alguna vez se ha oído un fallo de sonido breve. Aún no se conoce la causa.
 - Los vídeos van a 30 FPS y se ven menos nítidos que el juego. Así vienen en el disco.
-
-## Próximamente
-
-- **Pantalla inferior:** uso de la segunda pantalla en consolas de dos pantallas como la AYN Thor.
-  Está previsto, todavía no está en la aplicación y no tiene fecha.
 
 ## Ayuda
 
