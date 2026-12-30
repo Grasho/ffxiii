@@ -1,7 +1,8 @@
 # XIII Droid
 
 Play **Final Fantasy XIII** (Xbox 360) on your Android handheld at **60 FPS**. It runs as a native
-app, not in an emulator.
+app, not in an emulator. On a handheld with **two screens**, the bottom one shows a map, battle info
+and more.
 
 Other languages: [Español](docs/LEEME.es.md)
 
@@ -52,14 +53,24 @@ The setup happens once. No PC is needed.
 - **Not on an AYN Thor?** **Options > Graphics** has a lighter picture for slower devices and sharper
   ones for faster devices. **Options > Graphics driver** can load your own Turnip driver (an
   AdrenoTools `.zip`). These are not tested on other devices yet: please tell us how it runs.
-- **It is an early version.** Only the opening chapter has been played. Movies, battles and saves
-  work there. Paradigms come later in the game, so that part of the second screen is untested.
+- **It is an early version.** Only parts of the first two chapters have been played. Movies,
+  battles and saves work there. Paradigms come later in the game, so that part of the second screen is untested.
 - **It can run hot.** Too hot, or the battery empties too fast? Choose 30 FPS in **Options**, or
   limit the processor with an app like [ClusterTune](https://github.com/AurelioB/ClusterTune).
 - **Updates:** install the new version over the old one. Your saves stay. Coming from 0.1.2 or
   older, the app prepares the game once more. That takes about 4 minutes on the AYN Thor.
 - **Do not uninstall the app without a backup.** That can delete your saves. Back them up under
   **Options > Saves**.
+
+## What changed in each version
+
+- **0.2.0, Dual Screen update:** the bottom screen shows a map, battle info, a book of people, story,
+  world and enemies, and your photos.
+- **0.1.2:** your own graphics driver, a graphics setting, and a fix for a setup that stopped at 50%.
+- **0.1.1:** game language, save backup, and saving the logs as a file.
+- **0.1.0:** the first version.
+
+Details: [all releases](https://github.com/Grasho/ffxiii/releases).
 
 ## Known problems
 

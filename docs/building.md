@@ -194,6 +194,10 @@ For trying it out, `python -I tools\build_android.py sdk kit apk` makes a debug 
 
 ## Publishing a version
 
+Name the release after its main change, for example "XIII Droid 0.2.0: Dual Screen update", and start
+the notes with what is new. Recompa shows both in the app. Add a line to "What changed in each
+version" in the README and the Spanish guide.
+
 Attach two files to the GitHub release: the signed app, named exactly `xiii-droid.apk`, and
 [`recompa.json`](../recompa.json). [Recompa](https://recompa.app) reads its description and install
 steps from the `recompa.json` of the newest release, so keep that file in English and in step with

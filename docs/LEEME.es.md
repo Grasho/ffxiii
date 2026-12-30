@@ -3,7 +3,8 @@
 [English](../README.md)
 
 Juega a **Final Fantasy XIII** (Xbox 360) en tu consola portátil Android a **60 FPS**. Funciona como
-una aplicación nativa, no en un emulador.
+una aplicación nativa, no en un emulador. En una consola con **dos pantallas**, la inferior muestra un
+mapa, información del combate y más.
 
 ### [Descargar la aplicación](https://github.com/Grasho/ffxiii/releases)
 
@@ -52,8 +53,8 @@ La preparación se hace una sola vez. No necesitas un PC.
   dispositivos lentos y otras más nítidas para los rápidos. En **Options > Graphics driver**
   (controlador gráfico) puedes cargar tu propio controlador Turnip (un `.zip` de AdrenoTools). Aún no
   se ha probado en otros dispositivos: cuéntanos cómo te va.
-- **Es una versión temprana.** Solo se ha jugado el capítulo inicial. Allí funcionan los vídeos, los
-  combates y las partidas guardadas. Las formaciones llegan más adelante en el juego, así que esa parte
+- **Es una versión temprana.** Solo se han jugado partes de los dos primeros capítulos. Allí
+  funcionan los vídeos, los combates y las partidas guardadas. Las formaciones llegan más adelante en el juego, así que esa parte
   de la segunda pantalla está sin probar.
 - **Puede calentarse.** Si se calienta demasiado o la batería dura poco, elige 30 FPS en **Options**
   (opciones) o limita el procesador con una aplicación como
@@ -63,6 +64,17 @@ La preparación se hace una sola vez. No necesitas un PC.
   AYN Thor.
 - **No desinstales la aplicación sin una copia de seguridad.** Podrías perder tus partidas. Guarda una
   copia en **Options > Saves > Back up**.
+
+## Qué ha cambiado en cada versión
+
+- **0.2.0, doble pantalla:** la pantalla inferior muestra un mapa, información del combate, un libro de
+  personajes, historia, mundo y enemigos, y tus fotos.
+- **0.1.2:** tu propio controlador gráfico, un ajuste de gráficos y un arreglo para una preparación que
+  se detenía en el 50 %.
+- **0.1.1:** idioma del juego, copia de seguridad de las partidas y guardar los registros en un archivo.
+- **0.1.0:** la primera versión.
+
+Detalles: [todas las versiones](https://github.com/Grasho/ffxiii/releases).
 
 ## Problemas conocidos
 
